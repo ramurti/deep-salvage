@@ -167,6 +167,12 @@ tidx        = $C9
 tabort      = $CA           ; 1: SPACE stops the tune
 nmask       = $CB           ; Noise's delay mask
 bp          = $CC           ; 2 bytes: the background copy's row
+stStep      = $D0           ; the story: the step in the line (0-10)
+stTail      = $D1           ; steps after the last line
+stR         = $D2           ; the row being built: 0-6 a row of the letters, $80/$81 the accents'
+stPos         = $D3           ;  rows, $C0/$C1 the cedillas'; the dot's pair; the line's length;
+stLen       = $D4           ;  the index in the line
+stJ         = $D5
 
 ; --- RAM ---------------------------------------------------------------------------------------
 HoseX       = $0800         ; 192: the hose's pair on each row (this tick)
@@ -178,6 +184,7 @@ EH          = $0B40
 ECol        = $0B70
 EW          = $0BA0
 HudShadow   = $0BD0         ; 2 x 8: per page, the score, level and lives it shows
+StBuf       = $0C00         ; 40: a row of the story
 E_MAX       = 24
 
         .segment "CODE"
@@ -232,6 +239,7 @@ Title:
         ldx     #>TuneTitle
         jsr     PlayTuneKey
         bcc     @tune
+        jsr     Story               ; the story rolls up; SPACE starts the game
         jsr     NewGame
 
 Main:
@@ -698,6 +706,13 @@ Logic:
         cmp     #2
         beq     :+
         inc     level
+:       lda     sub                 ; after the pearl bonus: an extra diver (up to 9)
+        cmp     #2
+        bne     :+
+        lda     lives
+        cmp     #9
+        bcs     :+
+        inc     lives
 :       lda     cheatL              ; CTRL+L: the place again (its two levels, no bonus)
         beq     @adv
         lda     sub
@@ -2445,6 +2460,212 @@ SndDie:                             ; stung: a zap, then a falling sweep
         bcc     @n
         rts
 
+;  --- the story: it rolls up in blue on black (page 1), a line at a time (tools/mkstory.py) ---------
+ST_STEPS    = 11                ; a line: 11 steps of 2 rows
+Story:
+        lda     #$20                ; page 1 black
+        sta     dst+1
+        lda     #0
+        sta     dst
+        sta     pageBit
+        sta     stStep
+        sta     stTail
+        ldx     #32
+        tay
+:       sta     (dst),y
+        iny
+        bne     :-
+        inc     dst+1
+        dex
+        bne     :-
+        sta     PAGE1
+        lda     #<StoryText
+        sta     strp
+        lda     #>StoryText
+        sta     strp+1
+@rel:   jsr     ReadKeys            ; (SPACE released first)
+        and     #$10
+        bne     @rel
+@step:  jsr     ScrollUp2
+        ldy     #0
+        lda     (strp),y
+        cmp     #$FF
+        beq     @tail
+        jsr     StoryRows           ; the line's next two rows, at the bottom
+        inc     stStep
+        lda     stStep
+        cmp     #ST_STEPS
+        bcc     @key
+        lda     #0
+        sta     stStep
+        ldy     #1                  ; the next line: 2 + its length further
+        lda     (strp),y
+        clc
+        adc     #2
+        adc     strp
+        sta     strp
+        bcc     @key
+        inc     strp+1
+        bne     @key
+@tail:  jsr     BlankRows           ; after the last line: on until it sits in the middle
+        inc     stTail
+        lda     stTail
+        cmp     #44
+        bcs     @wait
+@key:   jsr     ReadKeys
+        and     #$10
+        beq     @step
+        rts
+@wait:  jsr     ReadKeys
+        and     #$10
+        beq     @wait
+        rts
+
+ScrollUp2:                          ; page 1: rows 2-191 to 0-189
+        ldx     #0
+@r:     lda     LineLo+2,x
+        sta     src
+        lda     LineHi+2,x
+        sta     src+1
+        lda     LineLo,x
+        sta     dst
+        lda     LineHi,x
+        sta     dst+1
+        ldy     #39
+:       lda     (src),y
+        sta     (dst),y
+        dey
+        bpl     :-
+        inx
+        cpx     #190
+        bne     @r
+        rts
+
+StoryRows:                          ; rows 190 and 191 for step stStep of the line
+        lda     stStep
+        beq     BlankRows
+        cmp     #ST_STEPS - 1
+        beq     BlankRows
+        cmp     #1
+        beq     @acc
+        cmp     #ST_STEPS - 2
+        beq     @ced
+        sec
+        sbc     #2
+        sta     stR
+        jsr     BuildRow
+        ldx     #190
+        jsr     PutRow
+        ldx     #191
+        jmp     PutRow
+@acc:   lda     #$80
+        bne     :+
+@ced:   lda     #$C0
+:       sta     stR
+        jsr     BuildRow
+        ldx     #190
+        jsr     PutRow
+        inc     stR
+        jsr     BuildRow
+        ldx     #191
+        jmp     PutRow
+
+BlankRows:
+        ldx     #39
+        lda     #0
+:       sta     StBuf,x
+        dex
+        bpl     :-
+        ldx     #190
+        jsr     PutRow
+        ldx     #191
+PutRow: jsr     RowPtr              ; StBuf to row X (page 1)
+        ldy     #39
+:       lda     StBuf,y
+        sta     (ptr),y
+        dey
+        bpl     :-
+        rts
+
+; StBuf = row stR of the line at strp, in blue dots (each dot: a pair's right pixel)
+BuildRow:
+        ldx     #39
+        lda     #0
+:       sta     StBuf,x
+        dex
+        bpl     :-
+        ldy     #1
+        lda     (strp),y
+        sta     stLen
+        beq     @done
+        dey
+        lda     (strp),y
+        sta     stPos
+        lda     #2
+        sta     stJ
+@ch:    ldy     stJ
+        lda     (strp),y
+        tax                         ; the character's code
+        lda     stR
+        bmi     @mark
+        tay                         ; a row of the letter
+        lda     StGLo,y
+        sta     gp
+        lda     StGHi,y
+        sta     gp+1
+        txa
+        tay
+        lda     (gp),y
+        jmp     @dots
+@mark:  lda     StAcc,x             ; an accent's row: above (ids 1-4) or the cedilla (5) below
+        beq     @next
+        bit     stR
+        bvs     @below
+        cmp     #5
+        beq     @next
+        bne     @m
+@below: cmp     #5
+        bne     @next
+@m:     asl
+        sta     t0
+        lda     stR
+        and     #1
+        ora     t0
+        tay
+        lda     StMark,y
+@dots:  beq     @next
+        sta     t1
+        lda     #0
+        sta     t0
+@d:     ldy     t0
+        lda     t1
+        and     DotMask,y
+        beq     @nd
+        tya
+        clc
+        adc     stPos
+        tax
+        ldy     StBCol,x
+        lda     StBBit,x
+        ora     StBuf,y
+        sta     StBuf,y
+@nd:    inc     t0
+        lda     t0
+        cmp     #5
+        bne     @d
+@next:  lda     stPos
+        clc
+        adc     #6
+        sta     stPos
+        inc     stJ
+        dec     stLen
+        bne     @ch
+@done:  rts
+
+DotMask:    .byte   $10, $08, $04, $02, $01
+StGLo:      .byte   <StG0, <StG1, <StG2, <StG3, <StG4, <StG5, <StG6
+StGHi:      .byte   >StG0, >StG1, >StG2, >StG3, >StG4, >StG5, >StG6
+
 ; --- keys, pacing, random numbers, unpacking ------------------------------------------------------
 ReadKeys:
         lda     keys
@@ -2622,3 +2843,5 @@ Unpack:
         .include "snd.inc"
 TitleLz:    .incbin "build/title.lz"
         .include "places.inc"
+        .segment "RODATA"
+        .include "story.inc"

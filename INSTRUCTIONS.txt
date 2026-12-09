@@ -13,7 +13,9 @@ TK2000 real: ligue a entrada de cassete, digite  LOADT  (RETURN) e toque
             o arquivo  salvage.wav  com volume alto.
 
 A tela de abertura aparece depois de uns 3 minutos e 10 segundos (o jogo
-é grande: são 7 lugares para mergulhar). Aperte ESPAÇO para começar.
+é grande: são 7 lugares para mergulhar), com a música do jogo. Aperte
+ESPAÇO: a história da expedição sobe pela tela; aperte ESPAÇO de novo
+(a qualquer momento) para começar.
 
 
 CONTROLES
@@ -79,7 +81,8 @@ PERIGOS
 - Se uma delas encostar em VOCÊ, você perde um mergulhador. O baú que
   você carregava cai de volta no fundo.
 
-Você começa com 3 mergulhadores. Quando acabarem: GAME OVER.
+Você começa com 3 mergulhadores, e ganha mais um a cada bônus das
+pérolas (até 9). Quando acabarem: GAME OVER.
 
 
 OS LUGARES

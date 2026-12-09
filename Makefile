@@ -12,7 +12,10 @@ src/gfx.inc src/places.inc build/title.lz: tools/mkgfx.py tools/lz.py
 src/snd.inc: tools/mksnd.py
 	$(PYTHON) tools/mksnd.py $@
 
-build/salvage.bin: src/main.s src/gfx.inc src/snd.inc build/title.lz cfg/game.cfg
+src/story.inc: tools/mkstory.py tools/mkgfx.py
+	$(PYTHON) tools/mkstory.py $@
+
+build/salvage.bin: src/main.s src/gfx.inc src/snd.inc src/story.inc build/title.lz cfg/game.cfg
 	ca65 -g -I src -I . -o build/main.o -l build/main.lst src/main.s
 	ld65 -C cfg/game.cfg -m build/salvage.map -Ln build/salvage.lbl -o $@ build/main.o
 

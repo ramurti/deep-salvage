@@ -166,9 +166,9 @@ READ_FONT = {
 }
 ACCENTS = {'Á': ('A', 'acute'), 'É': ('E', 'acute'), 'Í': ('I', 'acute'), 'Ó': ('O', 'acute'),
            'Ú': ('U', 'acute'), 'Ã': ('A', 'tilde'), 'Õ': ('O', 'tilde'), 'Â': ('A', 'circ'),
-           'Ê': ('E', 'circ'), 'Ô': ('O', 'circ'), 'Ç': ('C', 'cedilla')}
+           'Ê': ('E', 'circ'), 'Ô': ('O', 'circ'), 'Ç': ('C', 'cedilla'), 'À': ('A', 'grave')}
 MARKS = {'acute': ['...#.', '..#..'], 'tilde': ['.#.#.', '#.#..'], 'circ': ['..#..', '.#.#.'],
-         'cedilla': ['..#..', '.#...']}
+         'cedilla': ['..#..', '.#...'], 'grave': ['.#...', '..#..']}
 
 
 def text_read(page, xp, y, s, color=W, cell=6):
@@ -189,6 +189,232 @@ def text_read(page, xp, y, s, color=W, cell=6):
                 for k, c in enumerate(row):
                     if c == '#':
                         page.pair(x0 + k, ys[r], color)
+
+
+# --- the title picture (this game's own illustration) ---------------------------------------------
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+class Grid:
+    """A picture in pair colors, encoded at the end with one palette per byte (the majority)."""
+    def __init__(self):
+        self.c = [[K] * 140 for _ in range(192)]
+
+    def set(self, xp, y, col):
+        if 0 <= xp < 140 and 0 <= y < 192:
+            self.c[y][xp] = col
+
+    def mix(self, xp, y, a, b, t):
+        """a where t (0..1) of the cells (ordered dither), else b."""
+        self.set(xp, y, a if BAYER[y % 4][xp % 4] < t * 16 else b)
+
+    def ellipse(self, cx, cy, rx, ry, col):
+        for y in range(int(cy - ry), int(cy + ry) + 1):
+            for x in range(int(cx - rx), int(cx + rx) + 1):
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
+                    self.set(x, y, col)
+
+    def rect(self, x, y, w, h, col):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self.set(xx, yy, col)
+
+    def line(self, x0, y0, x1, y1, col, thick=1):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x = round(x0 + (x1 - x0) * i / n)
+            y = round(y0 + (y1 - y0) * i / n)
+            for k in range(thick):
+                self.set(x + k, y, col)
+
+    def page(self):
+        p = Page()
+        for y in range(192):
+            for col in range(40):           # the byte's palette: the majority of its colored pairs
+                g = [0, 0]
+                for xp in range(140):
+                    if (2 * xp) // 7 == col and GROUP[self.c[y][xp]] is not None:
+                        g[GROUP[self.c[y][xp]]] += 1
+                p.pal(col * 7, y, 1 if g[1] > g[0] else 0)
+            for xp in range(140):
+                c = self.c[y][xp]
+                x = 2 * xp
+                p.pix(x, y, c in (W, G, C))
+                p.pix(x + 1, y, c in (W, B, R))
+        return p
+
+
+SMALL = {   # a small font with lowercase, for the credits (this file's own)
+    'b': ['#...', '#...', '###.', '#..#', '#..#', '###.', '....'],
+    'y': ['....', '....', '#..#', '#..#', '.###', '...#', '###.'],
+    'C': ['.###', '#...', '#...', '#...', '#...', '.###', '....'],
+    'R': ['###.', '#..#', '#..#', '###.', '#.#.', '#..#', '....'],
+    'l': ['##', '.#', '.#', '.#', '.#', '.#', '..'],
+    'a': ['....', '....', '.###', '#..#', '#..#', '.###', '....'],
+    'u': ['....', '....', '#..#', '#..#', '#..#', '.###', '....'],
+    'd': ['...#', '...#', '.###', '#..#', '#..#', '.###', '....'],
+    'e': ['....', '....', '.##.', '####', '#...', '.###', '....'],
+    'm': ['.....', '.....', '####.', '#.#.#', '#.#.#', '#.#.#', '.....'],
+    'r': ['....', '....', '#.##', '##..', '#...', '#...', '....'],
+    't': ['.#..', '.#..', '###.', '.#..', '.#..', '..##', '....'],
+    'i': ['#', '.', '#', '#', '#', '#', '.'],
+    '&': ['.#..', '#.#.', '.#..', '#.#.', '#..#', '.##.', '....'],
+    ' ': ['..', '..', '..', '..', '..', '..', '..'],
+}
+
+
+def small_text(g, xp, y, s, col):
+    for ch in s:
+        rows = SMALL[ch]
+        for r, row in enumerate(rows):
+            for k, c in enumerate(row):
+                if c == '#':
+                    g.set(xp + k, y + r, col)
+        xp += len(rows[0]) + 1
+    return xp
+
+
+def small_width(s):
+    return sum(len(SMALL[ch][0]) + 1 for ch in s) - 1
+
+
+def title_picture():
+    """The title: an underwater illustration, the stylish title and the credits."""
+    import math
+    import random
+    rnd = random.Random(3)
+    g = Grid()
+    # the sky at dusk: dark blue dithered to blue, the low gold sun (green and red rows)
+    for y in range(0, 30):
+        for x in range(140):
+            g.mix(x, y, B, K, 0.25 + 0.7 * y / 30)
+    for y in range(14, 30):
+        for x in range(140):
+            if ((x - 110) / 9) ** 2 + ((y - 30) / 11) ** 2 <= 1:
+                g.set(x, y, G if y % 2 == 0 else R)
+    # the sea: blue under the surface fading to black, soft light rays; calmer behind the title
+    for y in range(30, 192):
+        for x in range(140):
+            t = max(0.0, 1 - (y - 30) / 95) * 0.75
+            ray = 0.0
+            for rx in (20, 56, 92, 126):
+                d = abs((x - rx) - (y - 30) * 0.4)
+                if d < 4:
+                    ray = max(ray, (1 - d / 4) * max(0.0, 1 - (y - 30) / 130) * 0.35)
+            if 36 <= y <= 76 and 22 <= x <= 118:
+                t *= 0.45                   # (darker behind the title)
+            g.mix(x, y, B, K, min(1.0, t + ray))
+    for x in range(140):                    # the surface: a bright wavy line
+        y = 30 + (1 if (x // 5) % 2 else 0)
+        g.set(x, y, W)
+        g.set(x, y + 1, B)
+    # the boat: a hull on the surface with a cabin and a winch
+    bx = 26
+    for y in range(22, 31):
+        half = 15 - max(0, y - 26) * 2
+        for x in range(bx - half, bx + half):
+            g.set(x, y, W if y in (22, 23) else (G if y < 28 else W))
+    g.rect(bx - 6, 15, 9, 7, W)
+    g.rect(bx - 4, 16, 2, 2, B)
+    g.rect(bx, 16, 2, 2, B)
+    g.line(bx + 6, 22, bx + 9, 12, W)       # the winch's arm
+    g.line(bx + 9, 12, bx + 12, 13, W)
+    # the hose: a curve from the winch down to the diver
+    pts = []
+    for i in range(60):
+        t = i / 59
+        x = (1 - t) ** 2 * (bx + 12) + 2 * (1 - t) * t * 60 + t * t * 44
+        y = (1 - t) ** 2 * 13 + 2 * (1 - t) * t * 80 + t * t * 100
+        pts.append((round(x), round(y)))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        g.line(x0, y0, x1, y1, W)
+    # the diver (a helmet diver, big): a round helmet with bolts and a window, a rounded suit
+    # shaded green (lit from the left), shoulders, arms, a belt, heavy white boots
+    cx, cy = 44, 104                        # the helmet's center
+    for y in range(cy + 9, cy + 36):        # the suit: an ellipse, lit on the left
+        for x in range(cx - 13, cx + 13):
+            if ((x - cx) / 12.5) ** 2 + ((y - (cy + 22)) / 14) ** 2 <= 1:
+                lit = (x - cx) / 12.5
+                g.mix(x, y, G, K, 1.0 if lit < 0.15 else 0.75 if lit < 0.55 else 0.45)
+    g.rect(cx - 12, cy + 26, 24, 2, W)      # the belt, a buckle
+    g.rect(cx - 2, cy + 25, 4, 4, W)
+    for x0 in (cx - 9, cx + 2):             # the legs and the heavy boots
+        for y in range(cy + 35, cy + 47):
+            for x in range(x0, x0 + 7):
+                g.mix(x, y, G, K, 0.95 if x < x0 + 4 else 0.6)
+        g.ellipse(x0 + 3, cy + 49, 5, 2.5, W)
+    g.line(cx - 11, cy + 14, cx - 15, cy + 30, G, 3)     # the left arm, down
+    g.ellipse(cx - 14, cy + 31, 2.5, 2.5, W)
+    for i in range(3):                      # the right arm reaching to the chest
+        g.line(cx + 9, cy + 13 + i, cx + 25, cy + 30 + i, G)
+    g.ellipse(cx + 27, cy + 32, 2.5, 2.5, W)
+    g.ellipse(cx, cy + 9, 11, 3, W)         # the collar
+    g.ellipse(cx, cy, 9, 10, W)             # the helmet: white rim, blue dome, a dark window
+    g.ellipse(cx, cy, 7.5, 8.5, B)
+    g.ellipse(cx + 1, cy + 1, 4, 4.5, W)
+    g.ellipse(cx + 1, cy + 1, 3, 3.5, K)
+    g.set(cx, cy - 1, W)                    # a glint in the window
+    for (bx2, by2) in ((cx - 6, cy - 6), (cx + 7, cy - 6), (cx - 8, cy + 3), (cx + 9, cy + 3)):
+        g.set(bx2, by2, W)                  # the bolts
+    # the sea floor: sand and rocks, seaweed
+    for y in range(168, 192):
+        for x in range(140):
+            h = 168 + 3 * math.sin(x / 9) + 2 * math.sin(x / 4.3)
+            if y >= h:
+                g.mix(x, y, G, K, 0.7 if y < 178 else 0.35)
+    for sx in (8, 16, 100, 132):            # seaweed
+        for y in range(120 + sx % 20, 172):
+            x = sx + round(2 * math.sin(y / 6 + sx))
+            g.set(x, y, G)
+            if y % 7 == 0:
+                g.set(x + 1, y, G)
+                g.set(x - 1, y + 1, G)
+    # the chest: open, red, gold coins (green and red rows) spilling out
+    kx, ky = 74, 150
+    g.rect(kx, ky, 22, 14, R)
+    g.rect(kx, ky, 22, 1, W)
+    g.rect(kx, ky + 6, 22, 1, W)
+    g.rect(kx + 9, ky + 4, 4, 5, W)         # the lock
+    for y in range(ky - 9, ky):             # the open lid
+        x0 = kx + (ky - y) // 2
+        g.rect(x0, y, 22, 1, R if y > ky - 8 else W)
+    for y in range(ky - 4, ky + 1):         # the gold heap
+        half = 9 - (ky - y)
+        for x in range(kx + 11 - half, kx + 11 + half):
+            g.set(x, y, G if y % 2 == 0 else R)
+    for (x, y) in ((70, 162), (98, 160), (102, 164), (67, 165), (95, 166)):
+        g.set(x, y, G if y % 2 == 0 else R)
+        g.set(x + 1, y, G if y % 2 == 0 else R)
+    # fish and bubbles
+    for (fx, fy) in ((112, 92), (124, 100), (104, 106)):     # a small school of fish
+        g.rect(fx, fy, 5, 2, W)
+        g.set(fx + 5, fy - 1, W)
+        g.set(fx + 5, fy + 2, W)
+        g.set(fx + 1, fy, K)
+    for k in range(14):
+        x = 50 + rnd.randrange(-4, 6)
+        y = 94 - k * 4 - rnd.randrange(0, 3)
+        g.set(x, y, W)
+    # the title: the stylish letters, white with a blue shadow
+    outline = [(-1, -1), (0, -1), (1, -1), (-1, 0), (-1, 1), (2, 0), (2, 1), (2, 2), (0, 2), (1, 2),
+               (-1, 2), (1, 0), (0, 1), (1, 1)]
+    for dx, dy, col in [(ox, oy, K) for ox, oy in outline] + [(1, 1, B), (0, 0, W)]:
+        tp = Grid()
+        for xx, yy, s, sc in ((70 - 24, 40, 'DEEP', 2), (70 - 42, 57, 'SALVAGE', 2)):
+            for i, ch in enumerate(s):
+                gl = glyph(ch)
+                for r in range(7):
+                    for k in range(5):
+                        if gl[r][k] == '#':
+                            for a in range(sc):
+                                for b2 in range(sc):
+                                    g.set(xx + i * 12 + k * sc + a + dx, yy + r * sc + b2 + dy, col)
+    # the credits, small, bottom right
+    s = 'by Claude & Ramurti'
+    w = small_width(s)
+    g.rect(140 - w - 3, 181, w + 3, 10, K)
+    small_text(g, 140 - w - 1, 183, s, W)
+    return g.page()
 
 
 def glyph_bytes(ch, odd):
@@ -404,7 +630,7 @@ PLACES = [
     dict(name='VOLCANIC VENTS', sky='fire', floor='dark', flags=1, jelly=2,
          chests=[(6, 170, 7), (44, 170, 7), (86, 170, 7), (122, 170, 1)],
          vents=[28, 70, 112]),
-    dict(name='NIGHT DIVE', sky='night', floor='dark', flags=1 | 2, jelly=3,
+    dict(name='NIGHT DIVE', sky='night', floor='dark', flags=1 | 2, jelly=2,
          chests=[(8, 170, 15), (40, 170, 15), (74, 170, 15), (106, 170, 15)]),
     dict(name='SHARK WATERS', sky='storm', floor='rock', flags=4, jelly=1,
          chests=[(8, 170, 15), (40, 170, 15), (74, 170, 15), (106, 170, 15)]),
@@ -647,7 +873,7 @@ def main():
         scenes.append(z)
         open(os.path.join(ROOT, 'build', 'scene%d.lz' % i), 'wb').write(z)
         sc.render().save(os.path.join(ROOT, 'build', 'scene%d.png' % i))
-    ti = make_scene(0, title=True)
+    ti = title_picture()
     open(os.path.join(ROOT, 'build', 'title.lz'), 'wb').write(lz.compress(bytes(ti.b)))
     ti.render().save(os.path.join(ROOT, 'build', 'title.png'))
     pats = bg_patterns(make_scene(0))
