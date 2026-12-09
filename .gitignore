@@ -1,8 +1,4 @@
-build/*
-!build/salvage.ct2
-!build/salvage.dsk
-!build/salvage.wav
-!build/INSTRUCTIONS.txt
+build/
 .venv/
 __pycache__/
 .DS_Store

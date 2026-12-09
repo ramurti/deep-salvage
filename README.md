@@ -7,10 +7,10 @@ art, font and music are this project's own. How to play: `INSTRUCTIONS.txt`.
 
 ## Playing it
 
-- **The files** (kept in git, in `build/`): `salvage.ct2` (tape), `salvage.wav` (the tape as
+- **The files** (kept in git, in `dist/`): `salvage.ct2` (tape), `salvage.wav` (the tape as
   sound), `salvage.dsk` (disk), `INSTRUCTIONS.txt`.
-- **Disk**: insert `build/salvage.dsk` and type `CALL 49408`; the title comes up in a few seconds.
-- **Load**: `LOADT` the tape (`build/salvage.ct2` in the emulator, or `build/salvage.wav` played into
+- **Disk**: insert `dist/salvage.dsk` and type `CALL 49408`; the title comes up in a few seconds.
+- **Load**: `LOADT` the tape (`dist/salvage.ct2` in the emulator, or `dist/salvage.wav` played into
   a real TK2000); it starts by itself after ~3 min 10 s with the title screen.
 - The title is an illustration (`title_picture` in `tools/mkgfx.py`) with the credits; **SPACE**
   rolls up the story (in Portuguese, blue on black: `tools/mkstory.py`, `Story` in `src/main.s`,
@@ -44,7 +44,7 @@ python3 -m venv .venv && .venv/bin/pip install pillow py65
 make            # build/salvage.ct2
 make wav        # build/salvage.wav (for a real TK2000)
 make disk       # build/salvage.dsk (boots with CALL 49408: src/boot.s, tools/mkdsk.py)
-make dist       # all of them and INSTRUCTIONS.txt in build/
+make dist       # dist/: the tape, the WAV, the disk and INSTRUCTIONS.txt
 ```
 
 Needs `ca65`/`ld65` (cc65). The headless emulator (`build/run`, from `tools/harness/run.cpp` and the

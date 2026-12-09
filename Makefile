@@ -2,7 +2,7 @@
 #   make        build/salvage.ct2: the tape (LOADT), starts by itself
 #   make wav    build/salvage.wav: the tape as sound, for a real TK2000
 #   make disk   build/salvage.dsk: a disk that boots by itself (CALL 49408)
-#   make dist   all of them and INSTRUCTIONS.txt in build/ (the files kept in git)
+#   make dist   dist/: the tape, the WAV, the disk and INSTRUCTIONS.txt (kept in git)
 
 PYTHON ?= .venv/bin/python3
 
@@ -32,9 +32,9 @@ disk: build/salvage.dsk
 build/salvage.dsk: build/salvage.bin src/boot.s cfg/raw.cfg tools/mkdsk.py
 	python3 tools/mkdsk.py $@ build/salvage.bin@4000 4000
 
-build/INSTRUCTIONS.txt: INSTRUCTIONS.txt
-	cp $< $@
-
-dist: build/salvage.ct2 wav build/salvage.dsk build/INSTRUCTIONS.txt
+dist: build/salvage.ct2 build/salvage.dsk INSTRUCTIONS.txt tools/ct2wav.py
+	mkdir -p dist
+	cp build/salvage.ct2 build/salvage.dsk INSTRUCTIONS.txt dist/
+	python3 tools/ct2wav.py dist/salvage.ct2 dist/salvage.wav
 
 .PHONY: all wav disk dist
