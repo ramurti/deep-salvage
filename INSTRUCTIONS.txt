@@ -11,9 +11,12 @@ COMO CARREGAR
 Emulador:   insira a fita  salvage.ct2  e digite  LOADT  (RETURN).
 TK2000 real: ligue a entrada de cassete, digite  LOADT  (RETURN) e toque
             o arquivo  salvage.wav  com volume alto.
+Disco:      insira o disco  salvage.dsk  na interface de disco e digite
+            CALL 49408  (RETURN): o jogo começa em poucos segundos.
 
-A tela de abertura aparece depois de uns 3 minutos e 10 segundos (o jogo
-é grande: são 7 lugares para mergulhar), com a música do jogo. Aperte
+Pela fita, a tela de abertura aparece depois de uns 3 minutos e 10
+segundos (o jogo é grande: são 7 lugares para mergulhar), com a música
+do jogo. Aperte
 ESPAÇO: a história da expedição sobe pela tela; aperte ESPAÇO de novo
 (a qualquer momento) para começar.
 

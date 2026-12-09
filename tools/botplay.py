@@ -54,16 +54,18 @@ class Bot:
             out.append((m[0x4E] + 2, m[0x4F] + 2, 18, 5, 0, 0))
         return out
 
-    def danger(self, x, y):
-        """How close the diver box at x, y comes to the enemies' next places (0: clear)."""
+    def danger(self, x, y, vx=0, vy=0):
+        """How close the diver (at x, y, moving vx, vy a tick) comes to the enemies' next places (0: clear)."""
         d = 0
-        for (ex, ey, ew, eh, vx, vy) in self.enemies():
-            for t in (1, 3, 6):                          # where they will be
-                nx, ny = ex + vx * t // 2, ey + vy * t
-                mx, my = 3 + t // 2, 3 + t
-                if (x + 1 < nx + ew + mx and nx - mx < x + 7 and
-                        y + 1 < ny + eh + my and ny - my < y + 13):
-                    d += 10 - t
+        for (ex, ey, ew, eh, evx, evy) in self.enemies():
+            for t in (1, 3, 6, 10):                      # where they will be, and the diver
+                nx, ny = ex + evx * t // 2, ey + evy * t
+                px = max(0, min(129, x + vx * (t - 1)))
+                py = max(SEA_TOP, min(YMAX, y + vy * (t - 1)))
+                mx, my = 2 + t // 3, 2 + t // 2
+                if (px + 1 < nx + ew + mx and nx - mx < px + 7 and
+                        py + 1 < ny + eh + my and ny - my < py + 13):
+                    d += 12 - t
         return d
 
     def hot(self, x, y):
@@ -91,7 +93,7 @@ class Bot:
                     if best is None or dist < best[0]:
                         best = (dist, m[0x24 + i])
             return (best[1], YMAX) if best else (dx, SEA_TOP)
-        need = (dy - SEA_TOP) // 12 + 10                 # air units to come up, and some to spare
+        need = (dy - SEA_TOP) // 8 + 14                  # air units to come up, and some to spare
         if air < need:
             self.refill = True
         if self.refill and air >= 50:
@@ -99,7 +101,7 @@ class Bot:
         if carry or self.refill:
             if inside:
                 return (GAP_X, SEA_TOP) if abs(dx - GAP_X) <= 1 else (GAP_X, dy)
-            return (dx, SEA_TOP)
+            return (self.column(dx, dy), SEA_TOP)
         best = None
         for i in range(4):
             if m[0x20 + i] == 1:
@@ -117,6 +119,20 @@ class Bot:
                 return (GAP_X, YMAX)
         return (cx, YMAX)
 
+    def column(self, dx, dy):
+        """The x to go up by: the nearest column clear of the enemies between the diver and the surface."""
+        en = self.enemies()
+        best = None
+        for x in range(max(0, dx - 24), min(129, dx + 24) + 1, 3):
+            block = 0
+            for (ex, ey, ew, eh, evx, evy) in en:
+                if ey < dy + 13 and x - 3 < ex + ew and ex < x + 10:
+                    block += 1
+            c = abs(x - dx) + 40 * block
+            if best is None or c < best[0]:
+                best = (c, x)
+        return best[1]
+
     def keys(self):
         m = self.m
         dx, dy = m[0x04], m[0x05]
@@ -126,7 +142,7 @@ class Bot:
             for vy, ky in ((-2, UP), (0, 0), (2, DOWN)):
                 x = max(0, min(129, dx + vx))
                 y = max(SEA_TOP, min(YMAX, dy + vy))
-                cost = abs(x - tx) * 2 + abs(y - ty) + 60 * self.danger(x, y)
+                cost = abs(x - tx) * 2 + abs(y - ty) + 60 * self.danger(x, y, vx, vy)
                 if not (m[0x4B] & 8) and not m[0x06]:
                     cost += 40 * self.hot(x, y)
                 if best is None or cost < best[0]:

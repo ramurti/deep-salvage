@@ -541,7 +541,27 @@ NewLife:
         clc
         adc     #MSG_PLACE
         sta     msg
-        jsr     Hose
+        ldx     nJelly              ; jellyfish near the surface go deeper: a new diver must not
+        beq     @nj                 ; start on one (it was stung at once, diver after diver)
+        dex
+@jl:    lda     jy,x
+        cmp     #SEA_TOP + 42
+        bcs     @jn
+        ldy     #20
+@jt:    jsr     JellyPlace
+        lda     jy,x
+        cmp     #SEA_TOP + 42
+        bcc     @jt2
+        jsr     JellyBox
+        jsr     HitWalls
+        bcc     @jn
+@jt2:   dey
+        bne     @jt
+        lda     #120
+        sta     jy,x
+@jn:    dex
+        bpl     @jl
+@nj:    jsr     Hose
         rts
 
 ; jellyfish X at a random place (x 0..JELLY_XMAX, y 60..154); X and Y kept
@@ -2510,7 +2530,7 @@ Story:
 @tail:  jsr     BlankRows           ; after the last line: on until it sits in the middle
         inc     stTail
         lda     stTail
-        cmp     #44
+        cmp     #20
         bcs     @wait
 @key:   jsr     ReadKeys
         and     #$10

@@ -7,6 +7,9 @@ art, font and music are this project's own. How to play: `INSTRUCTIONS.txt`.
 
 ## Playing it
 
+- **The files** (kept in git, in `build/`): `salvage.ct2` (tape), `salvage.wav` (the tape as
+  sound), `salvage.dsk` (disk), `INSTRUCTIONS.txt`.
+- **Disk**: insert `build/salvage.dsk` and type `CALL 49408`; the title comes up in a few seconds.
 - **Load**: `LOADT` the tape (`build/salvage.ct2` in the emulator, or `build/salvage.wav` played into
   a real TK2000); it starts by itself after ~3 min 10 s with the title screen.
 - The title is an illustration (`title_picture` in `tools/mkgfx.py`) with the credits; **SPACE**
@@ -40,6 +43,8 @@ You start with 3 divers. When the air is low the bar blinks and beeps.
 python3 -m venv .venv && .venv/bin/pip install pillow py65
 make            # build/salvage.ct2
 make wav        # build/salvage.wav (for a real TK2000)
+make disk       # build/salvage.dsk (boots with CALL 49408: src/boot.s, tools/mkdsk.py)
+make dist       # all of them and INSTRUCTIONS.txt in build/
 ```
 
 Needs `ca65`/`ld65` (cc65). The headless emulator (`build/run`, from `tools/harness/run.cpp` and the
@@ -72,6 +77,12 @@ c++ -std=c++17 -O2 -w -I$EMU $(sdl2-config --cflags) -include $EMU/pch.h tools/h
   back to the reef), logging rounds, messages and tunes.
 - `tools/perfplace.py`: frames per second in each place, worst case (18-21; bonus 24).
 - `tools/mkct2.py`, `tools/lz.py`, `tools/ct2wav.py`: the tape, the packer, the tape as sound.
+- The longplay video: `tools/lpbot.py` runs the headless emulator with a controller (`-C`: two FIFOs,
+  the zero page out and the held keys in, every 32 ms step) and the bot of `tools/botplay.py` plays
+  the whole game live, recording every frame (`-V`), the sound (`-a`) and how many sound samples each
+  frame made (`-I`); `tools/lpedit.py` cuts the scenes (each place's arrival and play, the lost
+  divers, the end of each level, the bonuses), puts the screen in the photo of the monitor with the
+  held keys lit on the keyboard, and gives each frame exactly its own sound (in sync).
 
 ## Tested (in the headless emulator, 08-09/12/2026)
 

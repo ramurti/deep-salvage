@@ -7,6 +7,11 @@
 //   tempos em segundos emulados contados a partir do Play; KEY = left right up down space return ctrl ou uma letra;
 //   -V ARQ grava um quadro RGB cru (280x192) a cada passo de MS_TO_RUN ms (31,25 quadros/s), para o ffmpeg;
 //   -a grava a saída de áudio do emulador (as amostras do CAudio, como o tocador SDL as recebe)
+//   -C SAIDA:ENTRADA (dois FIFOs): um controlador externo joga. A cada passo o executor escreve a página zero
+//     (256 bytes) e 1 byte (1 = a fita parou) em SAIDA, e lê 3 bytes de ENTRADA: as teclas seguradas
+//     (bits: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 espaço, 32 ctrl) e um poke na página zero (endereço, valor;
+//     endereço 0 = nenhum)
+//   -I ARQ: depois de cada quadro de -V, quantas amostras de som (-a) já foram gravadas (uint32)
 #include "pch.h"
 #include "Bus.h"
 #ifdef SHOW_REGS
@@ -209,6 +214,8 @@ int main(int argc, char** argv) {
 	}
 	double total = 30;
 	FILE* vidf = nullptr;
+	std::string ctlOut, ctlIn;
+	FILE* idxf = nullptr;		// -I ARQ: a cada quadro de -V, quantas amostras de som (-a) já foram gravadas (uint32)
 	std::vector<SEvent> events;
 	std::vector<std::pair<int, int>>& mems = g_mems;
 	for (int i = 2; i + 1 < argc; i += 2) {
@@ -260,6 +267,12 @@ int main(int argc, char** argv) {
 			g_flip_from = atof(val.substr(0, c).c_str());
 			g_flipf = fopen(val.substr(c + 1).c_str(), "wb");
 #endif
+		} else if (opt == "-C") {
+			auto c = val.find(':');
+			ctlOut = val.substr(0, c);
+			ctlIn = val.substr(c + 1);
+		} else if (opt == "-I") {
+			idxf = fopen(val.c_str(), "wb");
 		} else if (opt == "-V") {
 			vidf = fopen(val.c_str(), "wb");
 		} else if (opt == "-w") {
@@ -289,6 +302,13 @@ int main(int argc, char** argv) {
 		tape.play();
 	}
 	bool tapeEnded = isDisk;
+	FILE* cOut = nullptr; FILE* cIn = nullptr;
+	int held = 0;
+	if (!ctlOut.empty()) {
+		cOut = fopen(ctlOut.c_str(), "wb");
+		cIn = fopen(ctlIn.c_str(), "rb");
+	}
+	static const SDL_Keycode ctlKeys[6] = { SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_SPACE, SDLK_LCTRL };
 	size_t next = 0;
 	const double step = MS_TO_RUN / 1000.0;
 	while (true) {
@@ -320,9 +340,32 @@ int main(int argc, char** argv) {
 		if (vidf) {
 			fwrite(video.getFrameBuffer(), 3, VIDEOWIDTH * VIDEOHEIGHT, vidf);
 		}
+		if (idxf) {
+			uint32_t n = (uint32_t)wavRec.samples.size();
+			fwrite(&n, 4, 1, idxf);
+		}
 		if (!tapeEnded && !tape.getPlayState()) {
 			tapeEnded = true;
 			printf("t=%.1f fita parou\n", now);
+		}
+		if (cOut) {
+			byte st = tapeEnded ? 1 : 0;
+			fwrite(ram, 1, 256, cOut);
+			fwrite(&st, 1, 1, cOut);
+			fflush(cOut);
+			byte r[3];
+			if (fread(r, 1, 3, cIn) != 3) {
+				break;
+			}
+			for (int b = 0; b < 6; b++) {
+				if ((r[0] ^ held) & (1 << b)) {
+					key(ctlKeys[b], (r[0] >> b) & 1);
+				}
+			}
+			held = r[0];
+			if (r[1]) {
+				ram[r[1]] = r[2];
+			}
 		}
 	}
 	if (vidf) {
