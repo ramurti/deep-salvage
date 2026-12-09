@@ -1,0 +1,120 @@
+DEEP SALVAGE - for the Microdigital TK2000 II Color
+====================================================
+
+You are a deep-sea diver, hanging from your boat by an air hose.
+Treasure chests lie on the sea floor. Bring them all up!
+
+
+LOADING
+-------
+Emulator:   insert the tape  salvage.ct2  and type  LOADT  (RETURN).
+Real TK2000: connect the cassette input, type  LOADT  (RETURN) and
+            play  salvage.wav  at a high volume.
+
+The title screen appears after about 85 seconds. Press SPACE to start.
+
+
+CONTROLS
+--------
+  Arrow keys   swim up, down, left and right
+  SPACE        start a game (on the title screen and after GAME OVER)
+
+
+THE SCREEN
+----------
+  Top line:     SCORE                        LEVEL
+  Second line:  AIR (the white bar)          DIVERS (lives left)
+
+  Below: the sky and your boat, the sea, and the sea floor with the
+  red treasure chests.
+
+
+HOW TO PLAY
+-----------
+1. Every level has 4 red chests on the sea floor.
+2. Swim down and touch a chest to pick it up. You can carry only one
+   at a time (your diver holds it in front of the suit).
+3. Swim back up to the surface. The boat takes the chest:
+   100 points x the level number.
+4. When all 4 chests are in the boat, the level is cleared
+   ("WELL DONE!") and you get a bonus of 10 points for every unit of
+   air left in the bar. Then the next level starts.
+
+
+YOUR AIR
+--------
+- The air bar goes down slowly while you are underwater (about 20
+  seconds from full to empty) and fills up again at the surface.
+- When the air is low, the bar blinks and you hear a beep.
+- If the air runs out, you lose a diver.
+
+
+THE HOSE
+--------
+- The white line from the boat to your helmet is your air hose.
+- The boat follows you along the surface, but slower than you swim,
+  and the hose only reaches so far: you cannot swim far away from it.
+- Anything touching the hose (a jellyfish or the eel) PINCHES it: you
+  hear clicking and your air goes down MUCH faster. Keep the hose clear!
+
+
+DANGERS
+-------
+- JELLYFISH (cyan and red) drift up and down and sideways.
+- The EEL (green) swims across the screen at a random depth every few
+  seconds.
+- If either one touches YOU, you lose a diver. A chest you were
+  carrying falls back to the floor.
+
+You start with 3 divers. When none are left: GAME OVER.
+
+
+THE LEVELS
+----------
+The game goes on level after level, each one harder:
+
+  Level 1   2 jellyfish (slow), no current
+  Level 2   3 jellyfish (slow), a weak current pushes you right
+  Level 3   4 jellyfish, now fast; the current pushes left
+  Level 4   5 jellyfish; the eel swims twice as fast; current right
+  Level 5   6 jellyfish (the most); current left
+  Level 6+  the current changes side every level and gets stronger
+            until level 8
+
+The current only pushes you while you are underwater.
+
+
+SOUNDS
+------
+  Title screen ............ the Deep Salvage sea tune (loops until SPACE)
+  GET READY ............... a short fanfare
+  Diving in / surfacing ... a splash
+  Underwater .............. bubbles now and then
+  The boat moving ......... the motor's putt-putt
+  At the surface .......... a rising gurgle while your air refills
+  Picking up a chest ...... a two-note jingle
+  Chest in the boat ....... a "ta-daa"
+  Eel coming .............. a falling warning glide
+  Hose pinched ............ ticking clicks
+  Air low ................. a two-tone alarm (and the bar blinks)
+  Stung ................... an electric zap and a falling sweep
+  Level cleared ........... a victory tune
+  Game over ............... a sad descending tune
+
+The TK2000 has no sound chip: every sound is the speaker clicked by the
+program, so the game pauses for a split second while a jingle plays.
+
+
+SCORING
+-------
+  Chest brought to the boat ....... 100 x level
+  Level cleared ................... 10 x the air left in the bar
+
+
+TIPS
+----
+- Go down beside the jellyfish, not under them: your hose follows you,
+  and a jellyfish crossing it eats your air.
+- Watch for the eel before you dive deep.
+- Come up for air between chests if the bar is getting short.
+- In the later levels, start your dive against the current.

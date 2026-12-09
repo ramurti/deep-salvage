@@ -79,6 +79,7 @@ jvx         = $3A
 hoseEnd     = $40           ; the hose this tick: rows HOSE_TOP .. hoseEnd - 1 (HoseX)
 hoseB       = $41           ; its top end (pair) and bottom end
 hoseD       = $42
+lastSurf    = $43           ; the diver was at the surface (for the splash)
 
 ; scratch ($80-$FF)
 pageBit     = $80
@@ -117,6 +118,12 @@ bper        = $AF
 dvd         = $B0           ; 2 bytes: Div16
 bar         = $B2           ; 18 bytes: the air bar's row
 loopI       = $C4           ; Render's loops (DrawSpr uses t0, t1)
+ntog        = $C5           ; sound: half periods per unit of the note
+nlen        = $C6           ; units left
+tptr        = $C7           ; 2 bytes: the tune
+tidx        = $C9
+tabort      = $CA           ; 1: SPACE stops the tune
+nmask       = $CB           ; Noise's delay mask
 
 ; --- RAM ---------------------------------------------------------------------------------------
 HoseX       = $0800         ; 192: the hose's pair on each row (this tick)
@@ -153,10 +160,10 @@ Title:
         jsr     ReadKeys
         and     #$10
         bne     @rel
-@wait:  jsr     Random
-        jsr     ReadKeys
-        and     #$10
-        beq     @wait
+@tune:  lda     #<TuneTitle         ; the title tune, again and again, until SPACE
+        ldx     #>TuneTitle
+        jsr     PlayTuneKey
+        bcc     @tune
         jsr     NewGame
 
 Main:
@@ -325,6 +332,8 @@ NewLife:
         sta     airTick
         sta     carry
         sta     pinched
+        lda     #1
+        sta     lastSurf
         ldx     #NUM_CHESTS - 1     ; a chest being carried goes back to the floor
 :       lda     chestOn,x
         cmp     #2
@@ -362,6 +371,12 @@ Logic:
         cmp     #ST_READY
         bne     :+
         lda     timer
+        cmp     #55                 ; (the message is on the screen by now)
+        bne     @rdy
+        lda     #<TuneReady
+        ldx     #>TuneReady
+        jsr     PlayTune
+@rdy:   lda     timer
         bne     @done
         lda     #ST_PLAY
         sta     state
@@ -383,11 +398,26 @@ Logic:
         rts
 @life:  jmp     NewLife
 :       cmp     #ST_CLEAR
-        bne     @done
+        bne     @over
         lda     timer
-        bne     @done
+        cmp     #85
+        bne     :+
+        lda     #<TuneClear
+        ldx     #>TuneClear
+        jmp     PlayTune
+:       lda     timer
+        bne     @done2
         inc     level
         jmp     NewLevel
+@over:  cmp     #ST_OVER
+        bne     @done2
+        lda     timer
+        cmp     #85
+        bne     @done2
+        lda     #<TuneOver
+        ldx     #>TuneOver
+        jmp     PlayTune
+@done2: rts
 
 Play:
         jsr     MoveDiver
@@ -465,6 +495,15 @@ MoveDiver:
         cmp     dx
         bcs     :+
         sta     dx
+:       ldx     #0                  ; a splash when diving in or coming up
+        lda     dy
+        cmp     #SEA_TOP
+        bne     :+
+        inx
+:       cpx     lastSurf
+        beq     :+
+        stx     lastSurf
+        jsr     Splash
 :       rts
 
 MoveBoat:                           ; the boat follows the diver, one pair every other tick
@@ -478,6 +517,7 @@ MoveBoat:                           ; the boat follows the diver, one pair every
         lda     #0
 :       cmp     boatX
         beq     @done
+        bit     SPK                 ; the motor: a click every move (putt-putt; flags kept)
         bcc     :+
         inc     boatX
         bne     @clamp
@@ -625,6 +665,7 @@ MoveEel:
         adc     t0
         adc     #EEL_YMIN
         sta     eelY
+        jmp     EelWarn
 @done:  rts
 @swim:  lda     eelDir
         bne     @left
@@ -728,10 +769,18 @@ Air:
         lda     dy
         cmp     #SEA_TOP
         bne     @under
-        lda     air                 ; at the surface: fill up
+        lda     air                 ; at the surface: fill up (a rising gurgle)
         cmp     #AIR_MAX
         bcs     :+
         inc     air
+        lda     frame
+        and     #1
+        bne     :+
+        lda     #AIR_MAX + 8
+        sec
+        sbc     air
+        ldy     #6
+        jsr     Tone
 :       lda     carry               ; and bank the chest
         beq     @done
         tax
@@ -740,7 +789,9 @@ Air:
         sta     chestOn,x
         sta     carry
         jsr     Bank
-        jsr     SndBank
+        lda     #<TuneBank
+        ldx     #>TuneBank
+        jsr     PlayTune
         ldx     #NUM_CHESTS - 1     ; all banked: the level is clear
 :       lda     chestOn,x
         bne     @done
@@ -753,7 +804,6 @@ Air:
         lda     #90
         sta     timer
         jsr     ClearBonus
-        jsr     SndClear
 @done:  rts
 @under: lda     pinched             ; pinched: a unit every other tick
         beq     :+
@@ -769,15 +819,34 @@ Air:
 @use:   dec     air
         bne     @low
         jmp     Die
-@low:   lda     air                 ; the alarm when low
+@low:   lda     air                 ; the alarm when low: two tones
         cmp     #16
-        bcs     :+
+        bcs     @bub
         lda     frame
         and     #15
+        bne     @bub
+        lda     #28
+        ldy     #24
+        jsr     Tone
+        lda     #40
+        ldy     #18
+        jmp     Tone
+@bub:   lda     frame               ; bubbles, now and then
+        and     #15
         bne     :+
-        lda     #12
-        ldy     #30
-        jsr     Beep
+        jsr     Random
+        and     #1
+        beq     :+
+        jsr     Random
+        and     #15
+        adc     #6
+        ldy     #6
+        jsr     Tone
+        jsr     Random
+        and     #7
+        adc     #4
+        ldy     #4
+        jmp     Tone
 :       rts
 
 Chests:                             ; pick one up (the hands free)
@@ -802,7 +871,9 @@ Chests:                             ; pick one up (the hands free)
         sta     chestOn,x
         inx
         stx     carry
-        jmp     SndPick
+        lda     #<TunePick
+        ldx     #>TunePick
+        jmp     PlayTune
 @next:  dex
         bpl     @c
 @done:  rts
@@ -1503,61 +1574,134 @@ Hud:
 LowBits:    .byte   $00, $01, $03, $07, $0F, $1F, $3F
 HudOff:     .byte   0, 8
 
-; --- sound (the speaker: blocking beeps) ----------------------------------------------------------
-; A = the period (delay loops), Y = the number of toggles
-Beep:
+; --- sound (the speaker clicks on every access to $C030; all blocking, short) -----------------------
+; A = the period (half period = 9 * A + 11 cycles), Y = half periods
+Tone:
         sta     bper
 @t:     lda     SPK
         ldx     bper
 @d:     dex
+        nop
+        nop
         bne     @d
         dey
         bne     @t
         rts
 
-SndPick:
-        lda     #40
-        ldy     #40
-        jsr     Beep
-        lda     #28
-        ldy     #60
-        jmp     Beep
+; A = a note (tools/mksnd.py; 0 a rest), X = units of 1/30 s
+PlayNote:
+        stx     nlen
+        tay
+        beq     @rest
+        lda     NoteP,y
+        sta     bper
+        lda     NoteT,y
+        sta     ntog
+@u:     ldy     ntog
+@t:     lda     SPK
+        ldx     bper
+@d:     dex
+        nop
+        nop
+        bne     @d
+        dey
+        bne     @t
+        dec     nlen
+        bne     @u
+        rts
+@rest:  ldy     #27                 ; ~1/30 s (27 x 1285 cycles)
+@r1:    ldx     #0
+@r2:    dex
+        bne     @r2
+        dey
+        bne     @r1
+        dec     nlen
+        bne     @rest
+        rts
 
-SndBank:
-        lda     #50
-        ldy     #50
-        jsr     Beep
-        lda     #36
-        ldy     #70
-        jsr     Beep
-        lda     #24
-        ldy     #100
-        jmp     Beep
+; the tune at A/X (low, high): pairs (note, units), (0, 0) ends. PlayTuneKey: SPACE stops it
+; (carry set); it also stirs the random numbers
+PlayTune:
+        ldy     #0
+        beq     :+
+PlayTuneKey:
+        ldy     #1
+:       sty     tabort
+        sta     tptr
+        stx     tptr+1
+        ldy     #0
+@n:     lda     (tptr),y
+        sta     t0
+        iny
+        lda     (tptr),y
+        beq     @end
+        tax
+        iny
+        sty     tidx
+        lda     tabort
+        beq     :+
+        stx     nlen
+        jsr     Random
+        jsr     ReadKeys
+        and     #$10
+        bne     @key
+        ldx     nlen
+:       lda     t0
+        jsr     PlayNote
+        ldy     tidx
+        jmp     @n
+@end:   clc
+        rts
+@key:   sec
+        rts
 
-SndClear:
-        ldx     #0
-@n:     stx     t1
-        lda     ClearTune,x
-        beq     @done
-        ldy     #90
-        jsr     Beep
-        ldx     t1
+; Y clicks at random intervals (A: the mask of the delay, 5 cycles a step)
+Noise:
+        sta     nmask
+@l:     jsr     Random
+        and     nmask
+        tax
         inx
-        bne     @n
-@done:  rts
-ClearTune:  .byte   60, 48, 40, 30, 24, 30, 24, 0
+@d:     dex
+        bne     @d
+        lda     SPK
+        dey
+        bne     @l
+        rts
 
-SndDie:
-        lda     #20
+Splash:                             ; water: a burst of noise
+        lda     #$7F
+        ldy     #70
+        jmp     Noise
+
+EelWarn:                            ; an eel: a falling glide
+        lda     #14
         sta     t1
-@n:     lda     t1
-        ldy     #16
-        jsr     Beep
+@g:     lda     t1
+        ldy     #10
+        jsr     Tone
         lda     t1
         clc
-        adc     #6
+        adc     #4
         sta     t1
-        cmp     #140
+        cmp     #62
+        bcc     @g
+        rts
+
+SndDie:                             ; stung: a zap, then a falling sweep
+        lda     #$1F
+        ldy     #120
+        jsr     Noise
+        lda     #10
+        sta     t1
+@n:     lda     t1
+        ldy     #14
+        jsr     Tone
+        lda     t1
+        clc
+        adc     #3
+        sta     t1
+        cmp     #90
         bcc     @n
         rts
 
@@ -1678,5 +1822,6 @@ Unpack:
         .segment "RODATA"
 
         .include "gfx.inc"
+        .include "snd.inc"
 SceneLz:    .incbin "build/scene.lz"
 TitleLz:    .incbin "build/title.lz"

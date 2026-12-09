@@ -52,6 +52,9 @@ c++ -std=c++17 -O2 -w -I$EMU $(sdl2-config --cflags) -include $EMU/pch.h tools/h
   page showed is erased first (the sea is black, the sky's rows are written back from their
   4-byte patterns). The hose is a line from the boat to the diver, one pair per row (8.8 fixed
   point). ~27 frames per second, the same at any depth (`Pace` waits for the hose rows not drawn).
+- `tools/mksnd.py`: the note table (exact pitches for the delay loop) and the game's own tunes
+  (title, get ready, pick-up, bank, level clear, game over). The effects (splash, bubbles, motor,
+  refill gurgle, eel warning, alarm, zap) are made in `src/main.s` (Tone, Noise).
 - `tools/profile.py`: runs the game in py65 and reports the cycles per routine per frame.
 - `tools/mkct2.py`, `tools/lz.py`, `tools/ct2wav.py`: the tape, the packer, the tape as sound.
 
@@ -60,4 +63,5 @@ c++ -std=c++17 -O2 -w -I$EMU $(sdl2-config --cflags) -include $EMU/pch.h tools/h
 Title, start, swimming, the boat following, the hose, picking up and banking a chest (score),
 clearing a level (bonus, level 2 with a current and 3 jellyfish), a sting (the diver blinks, one
 diver less), game over and back to the title, the eel crossing and pinching the hose (air drains
-faster), the sounds (pick-up, banking). Not yet played by a person: the difficulty is a first guess.
+faster), the sounds (recorded from the emulator: title tune, fanfare, splash, bubbles, motor,
+pick-up, banking, refill). Not yet played by a person: the difficulty is a first guess.
