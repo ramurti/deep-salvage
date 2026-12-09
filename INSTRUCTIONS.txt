@@ -1,167 +1,175 @@
-DEEP SALVAGE - for the Microdigital TK2000 II Color
-====================================================
+DEEP SALVAGE - para o Microdigital TK2000 II Color (64K)
+========================================================
 
-You are a deep-sea diver, hanging from your boat by an air hose.
-Treasure chests lie on the sea floor. Bring them all up!
-
-
-LOADING
--------
-Emulator:   insert the tape  salvage.ct2  and type  LOADT  (RETURN).
-Real TK2000: connect the cassette input, type  LOADT  (RETURN) and
-            play  salvage.wav  at a high volume.
-
-The title screen appears after about 3 minutes 10 seconds (the game is
-big: 7 places to dive in). Press SPACE to start.
+Você é um mergulhador de profundidade, preso ao seu barco por uma
+mangueira de ar. No fundo do mar há baús de tesouro. Traga todos para
+cima!
 
 
-CONTROLS
---------
-  Arrow keys   swim up, down, left and right
-  SPACE        start a game (on the title screen and after GAME OVER)
+COMO CARREGAR
+-------------
+Emulador:   insira a fita  salvage.ct2  e digite  LOADT  (RETURN).
+TK2000 real: ligue a entrada de cassete, digite  LOADT  (RETURN) e toque
+            o arquivo  salvage.wav  com volume alto.
 
-CHEATS (press again to switch off; a mark shows between the score and
-LEVEL: N, L, or ! for both)
-  CTRL+N       never die: no stings, no drowning; the places go on as
-               usual, so you can see them all
-  CTRL+L       infinite divers: you can still be stung (and drop your
-               chest), but your divers never run out, and you STAY in
-               the place you are in (it repeats) - for practice
+A tela de abertura aparece depois de uns 3 minutos e 10 segundos (o jogo
+é grande: são 7 lugares para mergulhar). Aperte ESPAÇO para começar.
 
 
-THE SCREEN
-----------
-  Top line:     SCORE                        LEVEL
-  Second line:  AIR (the white bar)          DIVERS (lives left)
+CONTROLES
+---------
+  Setas        nadar para cima, para baixo, para a esquerda e direita
+  ESPAÇO       começar uma partida (na abertura e depois de GAME OVER)
 
-  Below: the sky and your boat, the sea, and the sea floor with the
-  red treasure chests.
-
-
-HOW TO PLAY
------------
-1. Every level has 4 red chests on the sea floor.
-2. Swim down and touch a chest to pick it up. You can carry only one
-   at a time (your diver holds it in front of the suit).
-3. Swim back up to the surface. The boat takes the chest:
-   100 points x the level number.
-4. When all 4 chests are in the boat, the level is cleared
-   ("WELL DONE!") and you get a bonus of 10 points for every unit of
-   air left in the bar. Then the next level starts.
+TRAPAÇAS (aperte de novo para desligar; uma marca aparece entre os
+pontos e LEVEL: N, L, ou ! para as duas)
+  CTRL+N       nunca morrer: nada queima e o ar não acaba; os lugares
+               seguem normalmente, então dá para conhecer todos
+  CTRL+L       mergulhadores infinitos: você ainda pode ser queimado (e
+               perder o baú que carrega), mas os mergulhadores nunca
+               acabam, e você FICA no lugar em que está (ele se
+               repete) - para treinar
 
 
-YOUR AIR
---------
-- The air bar goes down slowly while you are underwater (about 20
-  seconds from full to empty) and fills up again at the surface.
-- When the air is low, the bar blinks and you hear a beep.
-- If the air runs out, you lose a diver.
-
-
-THE HOSE
---------
-- The white line from the boat to your helmet is your air hose.
-- The boat follows you along the surface, but slower than you swim,
-  and the hose only reaches so far: you cannot swim far away from it.
-- Anything touching the hose (a jellyfish or the eel) PINCHES it: you
-  hear clicking and your air goes down MUCH faster. Keep the hose clear!
-
-
-DANGERS
--------
-- JELLYFISH (cyan and red) drift up and down and sideways.
-- The EEL (green) swims across the screen at a random depth every few
-  seconds.
-- If either one touches YOU, you lose a diver. A chest you were
-  carrying falls back to the floor.
-
-You start with 3 divers. When none are left: GAME OVER.
-
-
-THE PLACES
-----------
-Your salvage trip takes you through six different places. You dive
-two levels in each place, then comes the PEARL BONUS, then the next
-place (with a celebration tune). After the sixth place you start over
-at the reef, with more jellyfish and faster dangers.
-
-  1. CORAL REEF      Red coral under a moonlit sky. Jellyfish and an
-                     eel - learn the basics here.
-
-  2. THE SHIPWRECK   A sunken ship lies on the sand. You cannot swim
-                     through its hull, and if your HOSE rubs against
-                     the wreck it is pinched! Two chests are INSIDE
-                     the ship: go in through the gap in the deck.
-
-  3. KELP FOREST     Tall seaweed. Inside the kelp you swim at half
-                     speed, but jellyfish cannot get in: it is a
-                     shelter, and a slow one. Two chests are in the
-                     kelp.
-
-  4. VOLCANIC VENTS  Under a red sky, three hot vents bubble on the
-                     floor. Above a vent the rising water pushes you
-                     UP. Right over the vent the water is hot and
-                     your air goes fast.
-
-  5. NIGHT DIVE      Stars and a crescent moon. It is dark down
-                     there: you only see a chest when you are close
-                     to it. Search the floor!
-
-  6. SHARK WATERS    No jellyfish here, just one... and a shark. It
-                     patrols near the floor. When you pick up a chest
-                     it comes AFTER you, all the way up. Swim up fast:
-                     it is slower than you going up.
-
-  * PEARL BONUS      After each place: no dangers, no air to worry
-                     about. Four oysters open and close on the floor.
-                     Touch an OPEN oyster to take its pearl (500
-                     points). The air bar shows the time left. Take
-                     all four pearls for PERFECT! (1000 more).
-
-The level number counts every level you play. The current (from level
-2 on) pushes you sideways and gets stronger; jellyfish get faster from
-level 3, the eel from level 4.
-
-
-SOUNDS
+A TELA
 ------
-  Title screen ............ the Deep Salvage sea tune (loops until SPACE)
-  GET READY ............... a short fanfare
-  Diving in / surfacing ... a splash
-  Underwater .............. bubbles now and then
-  The boat moving ......... the motor's putt-putt
-  At the surface .......... a rising gurgle while your air refills
-  Picking up a chest ...... a two-note jingle
-  Chest in the boat ....... a "ta-daa"
-  Eel coming .............. a falling warning glide
-  Hose pinched ............ ticking clicks
-  Air low ................. a two-tone alarm (and the bar blinks)
-  Stung ................... an electric zap and a falling sweep
-  Level cleared ........... a victory tune
-  A new place ............. a celebration tune
-  A pearl ................. a bright two-note chime
-  Game over ............... a sad descending tune
+  Primeira linha:  SCORE (pontos)                 LEVEL (nível)
+  Segunda linha:   AIR (ar: a barra branca)       DIVERS (vidas)
 
-The TK2000 has no sound chip: every sound is the speaker clicked by the
-program, so the game pauses for a split second while a jingle plays.
+  Embaixo: o céu e o seu barco, o mar, e o fundo do mar com os baús
+  vermelhos de tesouro.
 
 
-SCORING
+COMO JOGAR
+----------
+1. Cada nível tem 4 baús vermelhos no fundo do mar.
+2. Desça e encoste num baú para pegá-lo. Você só pode carregar um de
+   cada vez (o mergulhador o segura na frente do traje).
+3. Volte à superfície. O barco recolhe o baú:
+   100 pontos x o número do nível.
+4. Quando os 4 baús estiverem no barco, o nível termina ("WELL DONE!")
+   e você ganha um bônus de 10 pontos por unidade de ar que sobrou na
+   barra. Depois começa o próximo nível.
+
+
+O SEU AR
+--------
+- A barra de ar desce devagar enquanto você está debaixo d'água (uns
+  20 segundos de cheia a vazia) e enche de novo na superfície.
+- Quando o ar está acabando, a barra pisca e você ouve um alarme.
+- Se o ar acabar, você perde um mergulhador.
+
+
+A MANGUEIRA
+-----------
+- A linha branca do barco até o seu capacete é a sua mangueira de ar.
+- O barco segue você pela superfície, mas mais devagar do que você
+  nada, e a mangueira só alcança até certo ponto: você não consegue se
+  afastar muito dela.
+- Qualquer coisa encostando na mangueira (uma água-viva, a enguia, o
+  tubarão ou o casco do navio) a ESTRANGULA: você ouve estalos e o ar
+  acaba MUITO mais rápido. Mantenha a mangueira livre!
+
+
+PERIGOS
 -------
-  Chest brought to the boat ....... 100 x level (up to 900)
-  Level cleared ................... 10 x the air left in the bar
-  Pearl ........................... 500
-  All four pearls (PERFECT!) ...... 1000 more
+- ÁGUAS-VIVAS (azul-claro e vermelho) sobem, descem e vão para os lados.
+- A ENGUIA (verde) atravessa a tela numa altura qualquer, de tempos em
+  tempos.
+- Se uma delas encostar em VOCÊ, você perde um mergulhador. O baú que
+  você carregava cai de volta no fundo.
+
+Você começa com 3 mergulhadores. Quando acabarem: GAME OVER.
 
 
-TIPS
+OS LUGARES
+----------
+A sua expedição passa por seis lugares diferentes. Você mergulha dois
+níveis em cada lugar, depois vem o BÔNUS DAS PÉROLAS, e então o próximo
+lugar (com uma música de comemoração). Depois do sexto lugar tudo
+recomeça no recife, com mais águas-vivas e perigos mais rápidos.
+
+  1. CORAL REEF        Corais vermelhos sob o sol que se põe. Águas-
+     (recife de coral) vivas e uma enguia - aqui você aprende o básico.
+
+  2. THE SHIPWRECK     Um navio afundado na areia. Não dá para nadar
+     (o naufrágio)     através do casco, e se a sua MANGUEIRA raspar no
+                       navio, ela é estrangulada! Dois baús estão DENTRO
+                       do navio: entre pela abertura no convés.
+
+  3. KELP FOREST       Algas altas. Dentro das algas você nada na metade
+     (floresta de      da velocidade, mas as águas-vivas não entram: é
+     algas)            um abrigo, só que lento. Dois baús estão dentro
+                       das algas.
+
+  4. VOLCANIC VENTS    Sob um céu vermelho, três fontes quentes borbulham
+     (fontes           no fundo. Em cima de uma fonte a água que sobe
+     vulcânicas)       empurra você para CIMA. Bem em cima da fonte a
+                       água é quente e o seu ar vai embora rápido.
+
+  5. NIGHT DIVE        Estrelas e lua crescente. Lá embaixo está escuro:
+     (mergulho         você só enxerga um baú quando está perto dele.
+     noturno)          Procure pelo fundo!
+
+  6. SHARK WATERS      Aqui só há uma água-viva... e um tubarão. Ele
+     (águas do         patrulha perto do fundo. Quando você pega um baú,
+     tubarão)          ele vem ATRÁS de você, até lá em cima. Suba
+                       rápido: subindo, você é mais veloz que ele.
+
+  * PEARL BONUS        Depois de cada lugar: sem perigos e sem se
+    (bônus das         preocupar com o ar. Quatro ostras abrem e fecham
+    pérolas)           no fundo. Encoste numa ostra ABERTA para pegar a
+                       pérola (500 pontos). A barra de ar mostra o tempo
+                       que resta. Pegue as quatro pérolas para ganhar
+                       PERFECT! (mais 1000).
+
+O número do nível conta todos os níveis que você joga. A correnteza (a
+partir do nível 2) empurra você para os lados e fica mais forte; as
+águas-vivas ficam mais rápidas a partir do nível 3, e a enguia a partir
+do nível 4.
+
+
+SONS
 ----
-- Go down beside the jellyfish, not under them: your hose follows you,
-  and a jellyfish crossing it eats your air.
-- Watch for the eel before you dive deep.
-- Come up for air between chests if the bar is getting short.
-- In the later levels, start your dive against the current.
-- Shipwreck: keep the boat right above the gap before you go in, so
-  the hose hangs straight through it.
-- Shark waters: wait until the shark has passed, dive, grab, and go
-  straight up.
+  Abertura .................. a música do mar do Deep Salvage (repete
+                              até você apertar ESPAÇO)
+  Início do nível ........... uma fanfarra curta
+  Mergulhar / subir ......... um splash
+  Debaixo d'água ............ bolhas de vez em quando
+  O barco andando ........... o motor fazendo tec-tec
+  Na superfície ............. um borbulhar subindo enquanto o ar enche
+  Pegar um baú .............. duas notas alegres
+  Baú no barco .............. um "ta-dá"
+  Enguia chegando ........... um aviso que desce
+  Mangueira estrangulada .... estalos
+  Pouco ar .................. um alarme de dois tons (e a barra pisca)
+  Queimado .................. um choque elétrico e um som que cai
+  Nível completo ............ uma música de vitória
+  Um lugar novo ............. uma música de comemoração
+  Uma pérola ................ duas notas brilhantes
+  Fim de jogo ............... uma música triste que desce
+
+O TK2000 não tem chip de som: cada som é o alto-falante acionado pelo
+programa, por isso o jogo pausa uma fração de segundo enquanto toca uma
+musiquinha.
+
+
+PONTOS
+------
+  Baú entregue no barco ........... 100 x o nível (até 900)
+  Nível completo .................. 10 x o ar que sobrou na barra
+  Pérola .......................... 500
+  As quatro pérolas (PERFECT!) .... mais 1000
+
+
+DICAS
+-----
+- Desça ao lado das águas-vivas, não embaixo delas: a mangueira segue
+  você, e uma água-viva cruzando a mangueira come o seu ar.
+- Fique de olho na enguia antes de descer fundo.
+- Suba para respirar entre um baú e outro se a barra estiver curta.
+- Nos níveis mais altos, comece o mergulho contra a correnteza.
+- No naufrágio: deixe o barco bem em cima da abertura antes de entrar,
+  para a mangueira passar reta por ela.
+- Nas águas do tubarão: espere o tubarão passar, desça, pegue o baú e
+  suba direto.
