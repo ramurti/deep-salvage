@@ -8,6 +8,7 @@ Checks: the rounds go through all the places in order with a pearl bonus after e
 levels; a new place plays the stage tune; levels clear; the bonus ends PERFECT; the score grows.
 
 Usage: .venv/bin/python3 tools/flowtest.py [rounds]
+       CHEATL=1 FRAMES=900 ...: with CTRL+L on (the place must repeat)
 """
 import os
 import sys
@@ -32,6 +33,7 @@ def labels():
 
 def main():
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 19
+    limit = int(os.environ.get('FRAMES', 40000))
     lab = labels()
     tunes = {lab[k]: k for k in lab if k.startswith('Tune')}
     mem = bytearray(0x10000)
@@ -44,7 +46,7 @@ def main():
     last = None
     errors = []
     played = []
-    while frames < 40000:
+    while frames < limit:
         pc = m.pc
         if pc == lab['ReadKeys']:
             nk += 1
@@ -80,6 +82,8 @@ def main():
             if z('round') >= rounds:
                 break
             mem[ZP['lives']] = 3
+            if os.environ.get('CHEATL'):        # CTRL+L on: the place must repeat
+                mem[0x6D] = 1
             if z('state') == 1:                 # the bot
                 bonus = z('phFlags') & 8
                 if bonus:

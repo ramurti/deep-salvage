@@ -9,7 +9,10 @@ art, font and music are this project's own. How to play: `INSTRUCTIONS.txt`.
 
 - **Load**: `LOADT` the tape (`build/salvage.ct2` in the emulator, or `build/salvage.wav` played into
   a real TK2000); it starts by itself after ~3 min 10 s with the title screen.
-- **SPACE** starts a game; **arrows** swim (up, down, left, right).
+- **SPACE** starts a game; **arrows** swim (up, down, left, right). The title screen is in
+  Portuguese (a readable font with accents, `text_read` in `tools/mkgfx.py`).
+- Cheats: **CTRL+N** never die; **CTRL+L** infinite divers and the place repeats (`Cheats` in
+  `src/main.s`: CTRL is read on bit 0 of `$C010` after a write to `$C05F`).
 
 The rules:
 

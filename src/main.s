@@ -16,6 +16,8 @@
 
 KBOUT       = $C000         ; keyboard: row select
 KBIN        = $C010         ; keyboard: columns (bit 0: column 0, 1 = down)
+CTRL_OFF    = $C05E         ; CTRL off / on bit 0 of KBIN
+CTRL_ON     = $C05F
 SPK         = $C030         ; speaker: toggles on every access
 VCOLOR      = $C050
 RAMHI       = $C05B         ; RAM at $C100-$FFFF (the 64K model): our data at $C200-$DFFF,
@@ -116,6 +118,10 @@ rn          = $68
 savex       = $69
 ri2         = $6A           ; Vents
 rn2         = $6B
+cheatN      = $6C           ; CTRL+N: never die (the places go on as usual)
+cheatL      = $6D           ; CTRL+L: infinite divers, and the place repeats (practice)
+cheatPrev   = $6E           ; the cheat keys held at the last look (bit 0 N, bit 1 L)
+cheatNew    = $6F
 
 ; scratch ($80-$FF)
 pageBit     = $80
@@ -181,6 +187,11 @@ Start:
         cld
         ldx     #$FF
         txs
+        sta     CTRL_OFF            ; (CTRL not on the columns: it would look like the arrows)
+        lda     #0
+        sta     cheatN
+        sta     cheatL
+        sta     cheatPrev
         sta     RAMHI               ; the RAM under the ROM, and our data there (from the file's
         lda     #<__HIGH_LOAD__     ; end, past $A000: before page 2 is used)
         sta     src
@@ -661,6 +672,8 @@ Logic:
         bne     :+
         lda     timer
         bne     @done
+        lda     cheatL              ; CTRL+L: the divers never run out
+        bne     @life
         dec     lives
         bne     @life
         lda     #ST_OVER
@@ -685,7 +698,17 @@ Logic:
         cmp     #2
         beq     :+
         inc     level
-:       inc     round
+:       lda     cheatL              ; CTRL+L: the place again (its two levels, no bonus)
+        beq     @adv
+        lda     sub
+        beq     @adv
+        dec     round               ; (from its second level: back to its first;
+        lda     sub                 ;  from the bonus: back to the place's first level)
+        cmp     #2
+        bne     :+
+        dec     round
+:       jmp     NewRound
+@adv:   inc     round
         jmp     NewRound
 @over:  cmp     #ST_OVER
         bne     @done2
@@ -1540,7 +1563,13 @@ Stings:                             ; a jellyfish or the eel on the diver
 @end:   rts
 
 Die:
-        lda     #ST_DYING
+        lda     cheatN              ; CTRL+N: no dying (the air kept above 0)
+        beq     :+
+        lda     air
+        bne     @r
+        inc     air
+@r:     rts
+:       lda     #ST_DYING
         sta     state
         lda     #60
         sta     timer
@@ -2209,7 +2238,20 @@ Hud:
         ldx     #38
         ldy     #11
         jsr     @at
-@air:   ; the air bar: rows 12-16, bytes 7-22 (air pairs = 2 * air pixels), blinking when low;
+@air:   lda     cheatL              ; the cheats' mark: N, L or ! (both), between the score
+        asl                         ; and LEVEL
+        ora     cheatN
+        ldx     backPage
+        ldy     HudOff,x
+        cmp     HudShadow+6,y
+        beq     @bar
+        sta     HudShadow+6,y
+        tax
+        lda     CheatChar,x
+        ldx     #24
+        ldy     #2
+        jsr     PrintChar
+@bar:   ; the air bar: rows 12-16, bytes 7-22 (air pairs = 2 * air pixels), blinking when low;
         ; only when this page shows another length
         lda     air
         asl
@@ -2270,6 +2312,7 @@ Hud:
 
 LowBits:    .byte   $00, $01, $03, $07, $0F, $1F, $3F
 HudOff:     .byte   0, 8
+CheatChar:  .byte   " NL!"
 
 ; --- sound (the speaker clicks on every access to $C030; all blocking, short) -----------------------
 ; A = the period (half period = 9 * A + 11 cycles), Y = half periods
@@ -2419,8 +2462,65 @@ ReadKeys:
         sta     keys
 :       dex
         bpl     @k
+        jsr     Cheats
         lda     keys
         rts
+
+; CTRL+N and CTRL+L: each switches its cheat on or off when pressed (a high blip: on, low: off)
+Cheats:
+        sta     CTRL_ON             ; CTRL on bit 0 of KBIN (no row selected)
+        lda     #0
+        sta     KBOUT
+        lda     KBIN
+        sta     CTRL_OFF
+        and     #1
+        beq     @none
+        ldy     #0
+        lda     #$80                ; N: row 7, column 1
+        sta     KBOUT
+        lda     KBIN
+        and     #$02
+        beq     :+
+        iny
+:       lda     #$40                ; L: row 6, column 4
+        sta     KBOUT
+        lda     KBIN
+        and     #$10
+        beq     :+
+        iny
+        iny
+:       lda     cheatPrev           ; newly pressed: held now, not before
+        eor     #$FF
+        sty     cheatPrev
+        and     cheatPrev
+        sta     cheatNew
+        lsr
+        bcc     :+
+        lda     cheatN
+        eor     #1
+        sta     cheatN
+        jsr     CheatBeep
+:       lda     cheatNew
+        and     #2
+        beq     :+
+        lda     cheatL
+        eor     #1
+        sta     cheatL
+        jmp     CheatBeep
+:       rts
+@none:  lda     #0
+        sta     cheatPrev
+        rts
+
+CheatBeep:
+        ldy     #40
+        and     #1                  ; (A: the cheat's new value)
+        beq     :+
+        lda     #12
+        jmp     Tone
+:       lda     #40
+        jmp     Tone
+
 KeyRow:     .byte   $40, $20, $08, $10, $04, $80    ; UP, DOWN, LEFT, RIGHT, SPACE, RETURN
 KeyBit:     .byte   $01, $02, $04, $08, $10, $20
 

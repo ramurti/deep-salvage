@@ -93,7 +93,7 @@ FONT_SRC = {
     'M': '#...###.###.#.##...##...##...##...#', 'N': '#...###..##.#.##..###...##...##...#',
     'O': '.###.#...##...##...##...##...#.###.', 'P': '####.#...##...#####.#....#....#....',
     'Q': '.###.#...##...##...##.#.##..#..##.#', 'R': '####.#...##...#####.#.#..#..#.#...#',
-    'S': '.#####.....#.....###.....#....#####.', 'T': '#####..#....#....#....#....#....#..',
+    'S': '.#####....#.....###.....#....#####.', 'T': '#####..#....#....#....#....#....#..',
     'U': '#...##...##...##...##...##...#.###.', 'V': '#...##...##...##...#.#.#..#.#...#..',
     'W': '#...##...##...##.#.##.#.##.#.#.#.#.', 'X': '#...#.#.#..#.#...#...#.#..#.#.#...#',
     'Y': '#...##...#.#.#...#....#....#....#..', 'Z': '#####....#...#...#...#...#....#####',
@@ -126,6 +126,69 @@ def text(page, xp, y, s, color=W, scale=1, cell=6):
                     for dy in range(scale):
                         for dx in range(scale):
                             page.pair(xp + i * cell * scale // 1 + k * scale + dx, y + r * scale + dy, color)
+
+
+# a cleaner 5x7 font for the title screen's text (this file's own), drawn with tall dots (1 pair x
+# 2 rows) so the letters read well on a TV; accents above (and the cedilla below) for Portuguese
+READ_FONT = {
+    'A': ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    'B': ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+    'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+    'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+    'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+    'F': ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+    'G': ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.####'],
+    'H': ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    'I': ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+    'J': ['..###', '...#.', '...#.', '...#.', '...#.', '#..#.', '.##..'],
+    'K': ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+    'L': ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+    'M': ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+    'N': ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+    'O': ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    'P': ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+    'Q': ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+    'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+    'S': ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+    'T': ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+    'U': ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    'V': ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+    'W': ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '#.#.#', '.#.#.'],
+    'X': ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+    'Y': ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+    'Z': ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+    ' ': ['.....'] * 7,
+    ':': ['.....', '..#..', '..#..', '.....', '..#..', '..#..', '.....'],
+    '.': ['.....'] * 5 + ['..#..', '..#..'],
+    ',': ['.....'] * 5 + ['..#..', '.#...'],
+    '!': ['..#..'] * 5 + ['.....', '..#..'],
+    '-': ['.....'] * 3 + ['.###.'] + ['.....'] * 3,
+}
+ACCENTS = {'Á': ('A', 'acute'), 'É': ('E', 'acute'), 'Í': ('I', 'acute'), 'Ó': ('O', 'acute'),
+           'Ú': ('U', 'acute'), 'Ã': ('A', 'tilde'), 'Õ': ('O', 'tilde'), 'Â': ('A', 'circ'),
+           'Ê': ('E', 'circ'), 'Ô': ('O', 'circ'), 'Ç': ('C', 'cedilla')}
+MARKS = {'acute': ['...#.', '..#..'], 'tilde': ['.#.#.', '#.#..'], 'circ': ['..#..', '.#.#.'],
+         'cedilla': ['..#..', '.#...']}
+
+
+def text_read(page, xp, y, s, color=W, cell=6):
+    """Readable text at pair xp, row y: 7 tall dots (2 rows each: 14 rows), accents in the 3 rows
+    above, the cedilla in the 2 rows below."""
+    for i, ch in enumerate(s):
+        base, mark = ACCENTS.get(ch, (ch, None))
+        x0 = xp + i * cell
+        for r, row in enumerate(READ_FONT[base]):
+            for k, c in enumerate(row):
+                if c == '#':
+                    page.pair(x0 + k, y + 2 * r, color)
+                    page.pair(x0 + k, y + 2 * r + 1, color)
+        if mark:
+            dots = MARKS[mark]
+            ys = (y + 14, y + 15) if mark == 'cedilla' else (y - 3, y - 2)
+            for r, row in enumerate(dots):
+                for k, c in enumerate(row):
+                    if c == '#':
+                        page.pair(x0 + k, ys[r], color)
 
 
 def glyph_bytes(ch, odd):
@@ -355,7 +418,7 @@ def sky(p, style):
         for xp in range(140):
             top = y < 28                    # rows 28-35 (the boat's) stay plain
             if style == 'sunset':
-                c = (B if y % 2 == 0 else K) if y < 26 else B
+                c = (B if y % 2 == 0 else K) if y < 28 else B
             elif style == 'dusk':
                 c = (R if y % 2 == 0 else K) if top else B
             elif style == 'day':
@@ -369,11 +432,11 @@ def sky(p, style):
             else:                           # bright
                 c = (W if (xp + y) % 2 == 0 else B) if top else B
             p.pair(xp, y, c)
-    if style == 'sunset':                   # the moon
-        for y in range(20, 26):
-            half = [2, 3, 4, 4, 3, 2][y - 20]
-            for xp in range(118 - half, 118 + half):
-                p.pair(xp, y, W)
+    if style == 'sunset':                   # the sun, low: gold from green and red rows (on the
+        for y in range(20, 28):             # sky's blue rows green, on its black rows red: one
+            half = [3, 4, 5, 5, 5, 5, 4, 3][y - 20]     # palette per byte, no clash); a TV blends
+            for xp in range(116 - half, 116 + half):     # them into yellow-orange
+                p.pair(xp, y, G if y % 2 == 0 else R)
     if style == 'day':                      # clouds
         for cx, cy in ((20, 22), (70, 21), (112, 23)):
             for dy, half in enumerate([3, 6, 7, 5]):
@@ -479,15 +542,16 @@ def make_scene(i, title=False):
     p = Page()
     sky(p, pl['sky'])
     floor(p, pl['floor'])
-    decor(p, i, pl)
+    if not title:                           # (the title: no coral under the text)
+        decor(p, i, pl)
     if title:
-        text(p, (140 - 48) // 2, 42, 'DEEP', W, 2, 6)
+        text(p, (140 - 48) // 2, 42, 'DEEP', W, 2, 6)          # the title: the stylish letters
         text(p, (140 - 84) // 2, 59, 'SALVAGE', W, 2, 6)
-        lines = ['SWIM DOWN TO A CHEST,', 'BRING IT UP TO THE', 'BOAT. JELLYFISH AND',
-                 'EELS STING. ANYTHING', 'ON YOUR AIR HOSE', 'PINCHES IT.', '',
-                 'ARROWS: SWIM', 'SPACE: START']
-        for k, s in enumerate(lines):
-            text(p, (140 - 6 * len(s)) // 2, 79 + 10 * k - (4 if k > 6 else 0), s, W if k < 6 else G)
+        lines = [('MERGULHE, PEGUE OS BAÚS', W), ('E LEVE-OS AO BARCO.', W),
+                 ('CUIDADO COM A MANGUEIRA', W), ('SETAS: NADAR', G), ('ESPAÇO: COMEÇAR', G)]
+        for k, (line, col) in enumerate(lines):
+            assert len(line) * 6 - 1 <= 140, line
+            text_read(p, (140 - (6 * len(line) - 1)) // 2, 80 + 19 * k, line, col)
     return p
 
 

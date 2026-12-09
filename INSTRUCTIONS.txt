@@ -20,6 +20,14 @@ CONTROLS
   Arrow keys   swim up, down, left and right
   SPACE        start a game (on the title screen and after GAME OVER)
 
+CHEATS (press again to switch off; a mark shows between the score and
+LEVEL: N, L, or ! for both)
+  CTRL+N       never die: no stings, no drowning; the places go on as
+               usual, so you can see them all
+  CTRL+L       infinite divers: you can still be stung (and drop your
+               chest), but your divers never run out, and you STAY in
+               the place you are in (it repeats) - for practice
+
 
 THE SCREEN
 ----------
