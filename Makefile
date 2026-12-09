@@ -1,0 +1,22 @@
+# Deep Salvage for the TK2000 (an original game)
+#   make        build/salvage.ct2: the tape (LOADT), starts by itself
+#   make wav    build/salvage.wav: the tape as sound, for a real TK2000
+
+PYTHON ?= .venv/bin/python3
+
+all: build/salvage.ct2
+
+src/gfx.inc build/scene.lz build/title.lz: tools/mkgfx.py tools/lz.py
+	$(PYTHON) tools/mkgfx.py
+
+build/salvage.bin: src/main.s src/gfx.inc build/scene.lz build/title.lz cfg/game.cfg
+	ca65 -g -I src -I . -o build/main.o -l build/main.lst src/main.s
+	ld65 -C cfg/game.cfg -m build/salvage.map -Ln build/salvage.lbl -o $@ build/main.o
+
+build/salvage.ct2: build/salvage.bin tools/mkct2.py
+	python3 tools/mkct2.py build/salvage.bin 0x4000 0x4000 SALVAG $@
+
+wav: build/salvage.ct2
+	python3 tools/ct2wav.py build/salvage.ct2 build/salvage.wav
+
+.PHONY: all wav
