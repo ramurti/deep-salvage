@@ -229,9 +229,63 @@ SPRITES = {
         'RRRRRR',
     ],
 }
+SPRITES.update({
+    'SHARKR1': [
+        '..........B...........',
+        '.........BB...........',
+        'B.......BBBBBBBBB.....',
+        'BB...BBBBBBBBBBBBBBB..',
+        '.BBBBBBBBBBBBBBBBBWBB.',
+        'BB..WWWWWWWWWWWWWWWWWB',
+        'B.....WWWW.WWWWWWWWW..',
+        '........W......W......',
+    ],
+    'SHARKR2': [
+        '..........B...........',
+        '.........BB...........',
+        '........BBBBBBBBB.....',
+        'B....BBBBBBBBBBBBBBB..',
+        'BBBBBBBBBBBBBBBBBBWBB.',
+        '.B..WWWWWWWWWWWWWWWWWB',
+        'BB....WWWW.WWWWWWWWW..',
+        '........W......W......',
+    ],
+    'OYSTERC': [
+        '........',
+        '........',
+        '.WWWWWW.',
+        'WBBBBBBW',
+        'BWBWBWBW',
+        '.WWWWWW.',
+    ],
+    'OYSTERO': [
+        '.WWWWWW.',
+        'WBBBBBBW',
+        'W......W',
+        'W..WW..W',
+        'BWBWWBWB',
+        '.WWWWWW.',
+    ],
+    'OYSTERE': [
+        '.WWWWWW.',
+        'WBBBBBBW',
+        'W......W',
+        'W......W',
+        'BWBWBWBW',
+        '.WWWWWW.',
+    ],
+    'BUBBLE': [
+        '.W.',
+        'W.W',
+        '.W.',
+    ],
+})
+SPRITES['SHARKL1'] = [r[::-1] for r in SPRITES['SHARKR1']]
+SPRITES['SHARKL2'] = [r[::-1] for r in SPRITES['SHARKR2']]
 SPRITES['EELL1'] = [r[::-1] for r in SPRITES['EELR1']]
 SPRITES['EELL2'] = [r[::-1] for r in SPRITES['EELR2']]
-ORDER = ['DIVER', 'CARRY', 'BOAT', 'JELLY1', 'JELLY2', 'EELR1', 'EELR2', 'EELL1', 'EELL2', 'CHEST']
+ORDER = ['DIVER', 'CARRY', 'BOAT', 'JELLY1', 'JELLY2', 'EELR1', 'EELR2', 'EELL1', 'EELL2', 'CHEST',
+         'SHARKR1', 'SHARKR2', 'SHARKL1', 'SHARKL2', 'OYSTERC', 'OYSTERO', 'OYSTERE', 'BUBBLE']
 
 
 def shifted(art, s):
@@ -267,46 +321,173 @@ def shifted(art, s):
 
 # --- the scene: this game's own seascape ----------------------------------------------------------
 
-def scene(title=False):
-    p = Page()
-    # sky: darker blue rows at the top (blue and black rows), then blue; a pale moon
+# --- the places (phases): this game's own seascapes and their geometry ---------------------------
+# Each place: a scene (sky, waves, black sea, floor, decor) and its rules' geometry, in pairs/rows:
+#   chests  4 x (x, y, jitter mask: x + (random & mask))
+#   solids  rectangles the diver can't enter and the hose can't touch (the wreck)
+#   zones   slow rectangles (kelp: the diver swims at half speed, jellyfish turn away)
+#   vents   x of the vents' centers (updraft above, hot just above the floor)
+#   flags   1 eel, 2 night (chests seen only near), 4 shark, 8 bonus (oysters, no enemies)
+#   jelly   jellyfish at the place's first level
+PLACES = [
+    dict(name='CORAL REEF', sky='sunset', floor='green', flags=1, jelly=2,
+         chests=[(8, 170, 15), (40, 170, 15), (74, 170, 15), (106, 170, 15)]),
+    dict(name='THE SHIPWRECK', sky='dusk', floor='sand', flags=1, jelly=2,
+         chests=[(8, 170, 7), (50, 170, 0), (86, 170, 0), (120, 170, 3)],
+         solids=[(40, 124, 5, 52), (96, 124, 5, 52), (40, 118, 22, 6), (79, 118, 22, 6)]),
+    dict(name='KELP FOREST', sky='day', floor='green', flags=1, jelly=3,
+         chests=[(17, 170, 0), (34, 170, 7), (68, 170, 7), (89, 170, 0)],
+         zones=[(14, 64, 12, 112), (50, 72, 12, 104), (86, 60, 12, 116), (118, 76, 12, 100)]),
+    dict(name='VOLCANIC VENTS', sky='fire', floor='dark', flags=1, jelly=2,
+         chests=[(6, 170, 7), (44, 170, 7), (86, 170, 7), (122, 170, 1)],
+         vents=[28, 70, 112]),
+    dict(name='NIGHT DIVE', sky='night', floor='dark', flags=1 | 2, jelly=3,
+         chests=[(8, 170, 15), (40, 170, 15), (74, 170, 15), (106, 170, 15)]),
+    dict(name='SHARK WATERS', sky='storm', floor='rock', flags=4, jelly=1,
+         chests=[(8, 170, 15), (40, 170, 15), (74, 170, 15), (106, 170, 15)]),
+    dict(name='PEARL BONUS', sky='bright', floor='sand', flags=8, jelly=0,
+         chests=[(14, 169, 0), (46, 169, 0), (78, 169, 0), (110, 169, 0)]),
+]
+
+
+def sky(p, style):
     for y in range(SKY0, SKY_END):
         for xp in range(140):
-            if y < 26:
-                p.pair(xp, y, B if (y % 2 == 0) else K)
-            else:
-                p.pair(xp, y, B)
-    for y in range(20, 26):         # the moon, in the top sky rows (no sprite goes there)
-        half = [2, 3, 4, 4, 3, 2][y - 20]
-        for xp in range(118 - half, 118 + half):
-            p.pair(xp, y, W)
-    # waves: white and blue pairs, then blue
+            top = y < 28                    # rows 28-35 (the boat's) stay plain
+            if style == 'sunset':
+                c = (B if y % 2 == 0 else K) if y < 26 else B
+            elif style == 'dusk':
+                c = (R if y % 2 == 0 else K) if top else B
+            elif style == 'day':
+                c = B
+            elif style == 'fire':
+                c = (R if (xp + y) % 2 == 0 else K) if top else B
+            elif style == 'night':
+                c = K
+            elif style == 'storm':
+                c = (B if (xp + y) % 2 == 0 else K) if top else B
+            else:                           # bright
+                c = (W if (xp + y) % 2 == 0 else B) if top else B
+            p.pair(xp, y, c)
+    if style == 'sunset':                   # the moon
+        for y in range(20, 26):
+            half = [2, 3, 4, 4, 3, 2][y - 20]
+            for xp in range(118 - half, 118 + half):
+                p.pair(xp, y, W)
+    if style == 'day':                      # clouds
+        for cx, cy in ((20, 22), (70, 21), (112, 23)):
+            for dy, half in enumerate([3, 6, 7, 5]):
+                for xp in range(cx - half, cx + half):
+                    p.pair(xp, cy + dy, W)
+    if style == 'night':                    # stars and a crescent moon
+        import random
+        r = random.Random(7)
+        for _ in range(40):
+            p.pair(r.randrange(140), r.randrange(20, 36), W)
+        for y in range(20, 28):
+            for xp in range(26, 34):
+                d1 = (xp - 30) ** 2 + ((y - 24) * 0.9) ** 2
+                d2 = (xp - 32) ** 2 + ((y - 23) * 0.9) ** 2
+                if d1 < 14 and d2 >= 12:
+                    p.pair(xp, y, W)
+    # the waves
     for xp in range(140):
-        p.pair(xp, SURF0, W if xp % 4 < 2 else B)
-        p.pair(xp, SURF0 + 1, B)
-    # the sea is black (rows 38-175)
-    # the sea floor: green sand, green and black dither, rocks, seaweed
+        if style == 'night':
+            p.pair(xp, SURF0, B if xp % 4 < 2 else K)
+            p.pair(xp, SURF0 + 1, K)
+        else:
+            p.pair(xp, SURF0, W if xp % 4 < 2 else B)
+            p.pair(xp, SURF0 + 1, B)
+
+
+def floor(p, style):
     for y in range(FLOOR0, 192):
         for xp in range(140):
-            if y < 178:
-                c = G
-            elif y < 186:
-                c = G if (xp + y) % 2 == 0 else K
-            else:
-                c = B if (xp + y) % 2 == 0 else K
+            ch = (xp + y) % 2 == 0
+            if style == 'green':
+                c = G if y < 178 else (G if ch else K) if y < 186 else (B if ch else K)
+            elif style == 'sand':
+                c = W if y < 178 else (W if ch else G) if y < 184 else (G if ch else K)
+            elif style == 'dark':
+                c = B if y < 178 else (B if ch else K)
+            else:                           # rock
+                c = W if y < 177 else (W if ch else B) if y < 182 else (B if ch else K)
             p.pair(xp, y, c)
-    for base in (9, 37, 71, 96, 127):       # rocks: white-ish humps in the floor
-        for y in range(FLOOR0, FLOOR0 + 4):
-            for xp in range(base - 4 + (y - FLOOR0), base + 4 - (y - FLOOR0)):
-                p.pair(xp, y, W if (xp + y) % 3 else G)
+    if style in ('green', 'rock'):          # rocks: humps in the floor
+        for base in (9, 37, 71, 96, 127):
+            for y in range(FLOOR0, FLOOR0 + 4):
+                for xp in range(base - 4 + (y - FLOOR0), base + 4 - (y - FLOOR0)):
+                    p.pair(xp, y, W if (xp + y) % 3 else (G if style == 'green' else B))
+
+
+def decor(p, i, pl):
+    if i == 0:                              # the reef: red coral fans between the chests
+        for cx in (2, 30, 63, 96, 130):
+            for y in range(164, 176):
+                k = 176 - y
+                for xp in (cx, cx + (k // 3) % 2 * 2 - 1 + (k > 6), cx + 2 - (k > 8)):
+                    if 0 <= xp < 140 and (xp + y) % 2 == 0:
+                        p.pair(xp, y, R)
+    if i == 1:                              # the wreck: hull walls and deck (blue, white rim), mast
+        for (x, y, w, h) in pl['solids']:
+            for yy in range(y, y + h):
+                for xp in range(x, x + w):
+                    edge = yy == y or xp in (x, x + w - 1)
+                    p.pair(xp, yy, W if edge else B)
+        for (px, py) in ((42, 140), (42, 156), (98, 140), (98, 156)):   # portholes
+            for dy in range(3):
+                p.pair(px, py + dy, K)
+        for yy in range(84, 118):           # the broken mast, leaning
+            xp = 54 + (118 - yy) // 6
+            p.pair(xp, yy, W)
+            p.pair(xp + 1, yy, B)
+        for xp in range(50, 62):            # a torn sail rag
+            for yy in range(88, 88 + (xp - 50) // 3):
+                p.pair(xp + 3, yy, W if (xp + yy) % 3 else K)
+    if i == 2:                              # kelp: wavy stalks with leaves, in the zones
+        for (x, y, w, h) in pl['zones']:
+            for stalk in range(3):
+                sx = x + 2 + stalk * 4
+                for yy in range(y + stalk * 3, y + h):
+                    k = (yy // 6 + stalk) % 4
+                    xp = sx + (0, 1, 1, 0)[k]
+                    p.pair(xp, yy, G)
+                    if yy % 9 == stalk * 2:
+                        p.pair(xp + 1, yy, G)
+                        p.pair(xp - 1, yy + 1, B)
+    if i == 3:                              # vents: cones with red cracks
+        for vx in pl['vents']:
+            for y in range(168, 176):
+                half = (y - 166) // 2 + 1
+                for xp in range(vx - half, vx + half + 1):
+                    p.pair(xp, y, R if xp == vx or (xp + y) % 4 == 0 else C)
+            for y in range(176, 192):
+                for k in range(-2, 3):
+                    if (y + k) % 3 == 0:
+                        p.pair(vx + k + (y % 2), y, R)
+    if i == 5:                              # shark waters: bones of old wrecks on the rock
+        for bx in (20, 88):
+            for xp in range(bx, bx + 16):
+                p.pair(xp, 174, W)
+            for k in range(0, 16, 3):
+                p.pair(bx + k, 172, W)
+                p.pair(bx + k, 173, W)
+
+
+def make_scene(i, title=False):
+    pl = PLACES[i]
+    p = Page()
+    sky(p, pl['sky'])
+    floor(p, pl['floor'])
+    decor(p, i, pl)
     if title:
         text(p, (140 - 48) // 2, 42, 'DEEP', W, 2, 6)
         text(p, (140 - 84) // 2, 59, 'SALVAGE', W, 2, 6)
         lines = ['SWIM DOWN TO A CHEST,', 'BRING IT UP TO THE', 'BOAT. JELLYFISH AND',
                  'EELS STING. ANYTHING', 'ON YOUR AIR HOSE', 'PINCHES IT.', '',
                  'ARROWS: SWIM', 'SPACE: START']
-        for i, s in enumerate(lines):
-            text(p, (140 - 6 * len(s)) // 2, 79 + 10 * i - (4 if i > 6 else 0), s, W if i < 6 else G)
+        for k, s in enumerate(lines):
+            text(p, (140 - 6 * len(s)) // 2, 79 + 10 * k - (4 if k > 6 else 0), s, W if k < 6 else G)
     return p
 
 
@@ -315,22 +496,98 @@ def bg_patterns(p):
     for y in range(192):
         a = row_addr(y)
         pats.append(bytes(p.b[a:a + 4]))
-    for y in list(range(26, SURF0)) + list(range(SEA0, SEA_END)):   # where sprites go
-        a = row_addr(y)
-        row = p.b[a:a + 40]
-        assert all(row[c] == row[c & 3] for c in range(40)), 'row %d does not repeat' % y
     return pats
+
+
+def write_places(scenes):
+    """src/places.inc: the places' tables (RODATA) and their packed scenes: as many as fit in the
+    HIGH segment (run at $C200-$DFFF), the rest in RODATA."""
+    L = ['; generated by tools/mkgfx.py: the places']
+    w = L.append
+
+    def table(name, vals):
+        w('%s:' % name)
+        for i in range(0, len(vals), 16):
+            w('        .byte   ' + ', '.join('$%02X' % (v & 0xFF) for v in vals[i:i + 16]))
+    n = len(PLACES)
+    w('NUM_PLACES = %d' % n)
+    w('PL_BONUS = %d' % (n - 1))
+    table('PhFlags', [pl['flags'] for pl in PLACES])
+    table('PhJelly', [pl['jelly'] for pl in PLACES])
+    table('PhChestX', [c[0] for pl in PLACES for c in pl['chests']])
+    table('PhChestY', [c[1] for pl in PLACES for c in pl['chests']])
+    table('PhChestJ', [c[2] for pl in PLACES for c in pl['chests']])
+    for key, names in (('solids', 'Sol'), ('zones', 'Zone')):
+        start, cnt, rx, ry, rw, rh = [], [], [], [], [], []
+        for pl in PLACES:
+            rects = pl.get(key, [])
+            start.append(len(rx))
+            cnt.append(len(rects))
+            for (x, y, wd, h) in rects:
+                rx.append(x)
+                ry.append(y)
+                rw.append(wd)
+                rh.append(h)
+        table('Ph%sS' % names, start)
+        table('Ph%sN' % names, cnt)
+        for nm, vals in (('X', rx), ('Y', ry), ('W', rw), ('H', rh)):
+            table('%s%s' % (names, nm), vals or [0])
+    vs, vn, vx = [], [], []
+    for pl in PLACES:
+        vs.append(len(vx))
+        vn.append(len(pl.get('vents', [])))
+        vx += pl.get('vents', [])
+    table('PhVentS', vs)
+    table('PhVentN', vn)
+    table('VentX', vx or [0])
+    w('PhNameLo:')
+    for i in range(n):
+        w('        .byte   <PhName%d' % i)
+    w('PhNameHi:')
+    for i in range(n):
+        w('        .byte   >PhName%d' % i)
+    table('PhNameCol', [20 - len(pl['name']) for pl in PLACES])
+    for i, pl in enumerate(PLACES):
+        w('PhName%d: .asciiz "%s"' % (i, pl['name']))
+    # the scenes: HIGH while they fit (7.5K), then RODATA
+    room = 0x1E00 - 0x100
+    lo, hi = [], []
+    for i, z in enumerate(scenes):
+        if len(z) <= room:
+            hi.append(i)
+            room -= len(z)
+        else:
+            lo.append(i)
+    w('        .segment "HIGH"')
+    for i in hi:
+        w('Scene%d: .incbin "build/scene%d.lz"' % (i, i))
+    w('        .segment "RODATA"')
+    for i in lo:
+        w('Scene%d: .incbin "build/scene%d.lz"' % (i, i))
+    w('PhSceneLo:')
+    for i in range(n):
+        w('        .byte   <Scene%d' % i)
+    w('PhSceneHi:')
+    for i in range(n):
+        w('        .byte   >Scene%d' % i)
+    open(os.path.join(ROOT, 'src', 'places.inc'), 'w').write('\n'.join(L) + '\n')
+    print('places: scenes %s bytes; in HIGH: %s' % ([len(z) for z in scenes], hi))
 
 
 def main():
     os.makedirs(os.path.join(ROOT, 'build'), exist_ok=True)
-    sc = scene()
-    ti = scene(title=True)
-    open(os.path.join(ROOT, 'build', 'scene.lz'), 'wb').write(lz.compress(bytes(sc.b)))
+    scenes = []
+    for i, pl in enumerate(PLACES):
+        sc = make_scene(i)
+        z = lz.compress(bytes(sc.b))
+        scenes.append(z)
+        open(os.path.join(ROOT, 'build', 'scene%d.lz' % i), 'wb').write(z)
+        sc.render().save(os.path.join(ROOT, 'build', 'scene%d.png' % i))
+    ti = make_scene(0, title=True)
     open(os.path.join(ROOT, 'build', 'title.lz'), 'wb').write(lz.compress(bytes(ti.b)))
-    sc.render().save(os.path.join(ROOT, 'build', 'scene.png'))
     ti.render().save(os.path.join(ROOT, 'build', 'title.png'))
-    pats = bg_patterns(sc)
+    pats = bg_patterns(make_scene(0))
+    write_places(scenes)
 
     L = ['; generated by tools/mkgfx.py']
     w = L.append
@@ -371,7 +628,8 @@ def main():
         w('%s_W = %d' % (name, wpp))
         w('%s_H = %d' % (name, h))
         w('%s_XMAX = %d' % (name, min((7 * (40 - wd) + 6) // 2, 140 - wpp)))
-    for alias, name in (('JELLY', 'JELLY1'), ('EEL', 'EELR1')):
+    for alias, name in (('JELLY', 'JELLY1'), ('EEL', 'EELR1'), ('SHARK', 'SHARKR1'),
+                        ('OYSTER', 'OYSTERC')):
         for k in ('W', 'H', 'XMAX'):
             w('%s_%s = %s_%s' % (alias, k, name, k))
     table('SprW', widths)

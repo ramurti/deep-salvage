@@ -1,12 +1,14 @@
 # Deep Salvage
 
-An original action game for the Microdigital TK2000 (II Color): a diver on an air hose salvages
-treasure chests from the sea floor. All the code, rules, art, font and sounds are this project's own.
+An original action game for the Microdigital TK2000 (II Color, 64K): a diver on an air hose salvages
+treasure chests from the sea floor, through six places (coral reef, shipwreck, kelp forest,
+volcanic vents, night dive, shark waters) with a pearl bonus between them. All the code, rules,
+art, font and music are this project's own. How to play: `INSTRUCTIONS.txt`.
 
 ## Playing it
 
 - **Load**: `LOADT` the tape (`build/salvage.ct2` in the emulator, or `build/salvage.wav` played into
-  a real TK2000); it starts by itself after ~85 seconds with the title screen.
+  a real TK2000); it starts by itself after ~3 min 10 s with the title screen.
 - **SPACE** starts a game; **arrows** swim (up, down, left, right).
 
 The rules:
@@ -46,8 +48,13 @@ c++ -std=c++17 -O2 -w -I$EMU $(sdl2-config --cflags) -include $EMU/pch.h tools/h
 
 ## How it works
 
-- `tools/mkgfx.py`: all the graphics (the sprites as pair art, the 5x7 font, the seascape, the title
-  screen), pre-shifted sprites with masks for the 7 pixel offsets of a byte, and the tables.
+- `tools/mkgfx.py`: all the graphics (the sprites as pair art, the 5x7 font, the seven places'
+  scenes, the title screen), pre-shifted sprites with masks for the 7 pixel offsets of a byte, and
+  the places' geometry (`PLACES`: chest spots, the wreck's walls, the kelp, the vents, flags) as
+  tables (`src/places.inc`).
+- Memory (64K model): the program at $4000-$9FFF; the file goes on past $A000 with the places'
+  packed scenes, copied at the start to the RAM under the ROM ($C200-$DFFF, `cfg/game.cfg`);
+  $E000-$FFFF holds the current place's clean background, which erasing copies back from.
 - `src/main.s`: the game. Every frame is drawn on the hidden hi-res page and then shown; what that
   page showed is erased first (the sea is black, the sky's rows are written back from their
   4-byte patterns). The hose is a line from the boat to the diver, one pair per row (8.8 fixed
@@ -56,12 +63,18 @@ c++ -std=c++17 -O2 -w -I$EMU $(sdl2-config --cflags) -include $EMU/pch.h tools/h
   (title, get ready, pick-up, bank, level clear, game over). The effects (splash, bubbles, motor,
   refill gurgle, eel warning, alarm, zap) are made in `src/main.s` (Tone, Noise).
 - `tools/profile.py`: runs the game in py65 and reports the cycles per routine per frame.
+- `tools/flowtest.py`: plays the whole game in py65 with a bot (every place, every bonus, the loop
+  back to the reef), logging rounds, messages and tunes.
+- `tools/perfplace.py`: frames per second in each place, worst case (18-21; bonus 24).
 - `tools/mkct2.py`, `tools/lz.py`, `tools/ct2wav.py`: the tape, the packer, the tape as sound.
 
-## Tested (in the headless emulator, 08/12/2026)
+## Tested (in the headless emulator, 08-09/12/2026)
 
 Title, start, swimming, the boat following, the hose, picking up and banking a chest (score),
 clearing a level (bonus, level 2 with a current and 3 jellyfish), a sting (the diver blinks, one
 diver less), game over and back to the title, the eel crossing and pinching the hose (air drains
 faster), the sounds (recorded from the emulator: title tune, fanfare, splash, bubbles, motor,
-pick-up, banking, refill). Not yet played by a person: the difficulty is a first guess.
+pick-up, banking, refill). The places (09/12/2026): each one drawn and played in the emulator;
+the whole sequence (19 rounds: 6 places x 2 levels, 6 bonuses, back to the reef) played by
+`tools/flowtest.py`; the bonus's TIME UP. Not yet played by a person: the difficulty is a first
+guess.

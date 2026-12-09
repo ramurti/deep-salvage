@@ -50,6 +50,11 @@ TUNES = {
     'TuneClear': 'C5:3 E5:3 G5:3 C6:3 -:2 G5:3 C6:9',
     'TuneOver': 'G4:6 F#4:6 F4:6 E4:12 -:3 C4:4 B3:18',
     'TunePick': 'E5:2 A5:3',
+    # a new place: a bright celebration (the owner asked for music between places)
+    'TuneStage': ('G4:2 C5:2 E5:2 G5:4 E5:2 G5:6 -:2 '
+                  'A5:2 G5:2 F5:2 E5:2 D5:2 E5:2 C5:4 '
+                  'E5:2 G5:2 C6:3 B5:3 C6:10'),
+    'TunePearl': 'C6:2 G6:3',
 }
 
 

@@ -12,11 +12,14 @@
 ; (the scene's rows written back from BgP0-BgP3), then the hose and the sprites are drawn.
 
         .setcpu "6502"
+        .import __HIGH_LOAD__, __HIGH_RUN__, __HIGH_SIZE__
 
 KBOUT       = $C000         ; keyboard: row select
 KBIN        = $C010         ; keyboard: columns (bit 0: column 0, 1 = down)
 SPK         = $C030         ; speaker: toggles on every access
 VCOLOR      = $C050
+RAMHI       = $C05B         ; RAM at $C100-$FFFF (the 64K model): our data at $C200-$DFFF,
+BGPAGE      = $E0           ; and the place's clean background at $E000-$FFFF
 PAGE1       = $C054         ; + 1: page 2
 
 ; --- the game's rules -----------------------------------------------------------------------------
@@ -34,6 +37,11 @@ HOSE_SPAN   = 44            ; pairs the diver may be from the boat's hose point
 NUM_CHESTS  = 4
 MAX_JELLY   = 6
 LIVES       = 3
+SHARK_PATROL = 146          ; the shark's depth when it isn't hunting
+SHARK_YMAX  = 166
+BONUS_TIME  = 600           ; ticks of the pearl bonus (~22 s)
+OY_CYCLE    = 90            ; an oyster: open OPEN_T of every OY_CYCLE ticks
+OPEN_T      = 40
 
 ST_READY    = 0
 ST_PLAY     = 1
@@ -80,6 +88,34 @@ hoseEnd     = $40           ; the hose this tick: rows HOSE_TOP .. hoseEnd - 1 (
 hoseB       = $41           ; its top end (pair) and bottom end
 hoseD       = $42
 lastSurf    = $43           ; the diver was at the surface (for the splash)
+chestY      = $44           ; NUM_CHESTS
+place       = $48           ; the place (PLACES in tools/mkgfx.py; PL_BONUS the pearl bonus)
+sub         = $49           ; the round in the place: 0, 1 (play), 2 (bonus)
+loop        = $4A           ; times around all the places
+phFlags     = $4B           ; the place's flags: 1 eel, 2 night, 4 shark, 8 bonus
+round       = $4C
+stageNew    = $4D           ; a new place: its tune at GET READY
+sharkX      = $4E
+sharkY      = $4F
+sharkDir    = $50           ; 0 right, 1 left
+bubY        = $51           ; 6: the vents' bubbles
+nVent       = $57
+ventS       = $58
+solS        = $59           ; the place's solids and slow zones (index, count)
+solN        = $5A
+zoneS       = $5B
+zoneN       = $5C
+oyT         = $5D           ; NUM_CHESTS: the oysters' clocks
+bonusT      = $61           ; 2 bytes: the bonus's ticks left
+hot         = $63           ; the diver in hot water (a vent)
+ox          = $64
+oy          = $65
+pearls      = $66
+ri          = $67           ; HitSolids/HitZones
+rn          = $68
+savex       = $69
+ri2         = $6A           ; Vents
+rn2         = $6B
 
 ; scratch ($80-$FF)
 pageBit     = $80
@@ -124,17 +160,19 @@ tptr        = $C7           ; 2 bytes: the tune
 tidx        = $C9
 tabort      = $CA           ; 1: SPACE stops the tune
 nmask       = $CB           ; Noise's delay mask
+bp          = $CC           ; 2 bytes: the background copy's row
 
 ; --- RAM ---------------------------------------------------------------------------------------
 HoseX       = $0800         ; 192: the hose's pair on each row (this tick)
 HoseCol     = $0900         ; 2 x 192 ($0900, $0A00): per page, the byte column drawn on each row
 HoseLast    = $0B00         ; 2: per page, the hose's end row drawn
 ECnt        = $0B02         ; 2: per page, rectangles to erase
-ERow        = $0B10         ; 2 x 16 each: per page (page 1 at + 16)
-EH          = $0B30
-ECol        = $0B50
-EW          = $0B70
-HudShadow   = $0B90         ; 2 x 8: per page, the score, level and lives it shows
+ERow        = $0B10         ; 2 x 24 each: per page (page 1 at + 24)
+EH          = $0B40
+ECol        = $0B70
+EW          = $0BA0
+HudShadow   = $0BD0         ; 2 x 8: per page, the score, level and lives it shows
+E_MAX       = 24
 
         .segment "CODE"
 
@@ -143,6 +181,25 @@ Start:
         cld
         ldx     #$FF
         txs
+        sta     RAMHI               ; the RAM under the ROM, and our data there (from the file's
+        lda     #<__HIGH_LOAD__     ; end, past $A000: before page 2 is used)
+        sta     src
+        lda     #>__HIGH_LOAD__
+        sta     src+1
+        lda     #<__HIGH_RUN__
+        sta     dst
+        lda     #>__HIGH_RUN__
+        sta     dst+1
+        ldx     #>(__HIGH_SIZE__ + 255)
+        ldy     #0
+:       lda     (src),y
+        sta     (dst),y
+        iny
+        bne     :-
+        inc     src+1
+        inc     dst+1
+        dex
+        bne     :-
         sta     VCOLOR
         lda     #$5A
         sta     rnd
@@ -183,43 +240,25 @@ Main:
 
 ; --- a new game, a new level, a new life --------------------------------------------------------
 NewGame:
-        lda     #<SceneLz
-        ldx     #>SceneLz
-        ldy     #$20
-        jsr     Unpack
-        lda     #<SceneLz
-        ldx     #>SceneLz
-        ldy     #$A0
-        jsr     Unpack
-        lda     #$00                ; the labels on both pages
-        sta     pageBit
-        jsr     Labels
-        lda     #$80
-        sta     pageBit
-        jsr     Labels
         lda     #0
         sta     score
         sta     score+1
         sta     score+2
-        sta     ECnt
-        sta     ECnt+1
-        lda     #$FF                ; (the HUD's digits drawn on both pages)
-        ldx     #15
-:       sta     HudShadow,x
-        dex
-        bpl     :-
-        lda     #HOSE_TOP
-        sta     HoseLast
-        sta     HoseLast+1
-        lda     #1
-        sta     backPage            ; draw on page 2 first (page 1 shown)
+        sta     round
+        sta     stageNew
         lda     #LIVES
         sta     lives
         lda     #1
         sta     level
+        lda     #$FF                ; (no place yet: SetScene)
+        sta     place
         lda     #61
         sta     boatX
-        jsr     NewLevel
+        lda     #1
+        sta     backPage            ; draw on page 2 first (page 1 shown)
+        jsr     NewRound
+        lda     #0                  ; (the first place: the plain ready tune)
+        sta     stageNew
         rts
 
 Labels:
@@ -252,41 +291,145 @@ Labels:
         sta     strp+1
         jmp     PrintStr
 
-NewLevel:
-        ldx     #NUM_CHESTS - 1     ; chests spread over the floor
-:       lda     #1
-        sta     chestOn,x
-        jsr     Random
-        and     #15
-        clc
-        adc     ChestBase,x
-        sta     chestX,x
+; the place's scene: unpacked to the background copy (BGPAGE), copied to both hi-res pages, the
+; labels on both; nothing drawn on them yet
+SetScene:
+        ldx     place
+        lda     PhSceneLo,x
+        pha
+        lda     PhSceneHi,x
+        tax
+        pla
+        ldy     #BGPAGE
+        jsr     Unpack
+        ldy     #$20
+        jsr     CopyBg
+        ldy     #$A0
+        jsr     CopyBg
+        lda     #$00
+        sta     pageBit
+        jsr     Labels
+        lda     #$80
+        sta     pageBit
+        jsr     Labels
+        lda     #0
+        sta     ECnt
+        sta     ECnt+1
+        lda     #$FF                ; (the HUD drawn again on both pages)
+        ldx     #15
+:       sta     HudShadow,x
         dex
         bpl     :-
-        lda     level               ; jellyfish: level + 1, at most MAX_JELLY
+        lda     #HOSE_TOP
+        sta     HoseLast
+        sta     HoseLast+1
+        rts
+
+CopyBg: sty     dst+1               ; the background copy to the page at Y * 256
+        lda     #0
+        sta     dst
+        sta     src
+        lda     #BGPAGE
+        sta     src+1
+        ldx     #32
+        ldy     #0
+:       lda     (src),y
+        sta     (dst),y
+        iny
+        bne     :-
+        inc     src+1
+        inc     dst+1
+        dex
+        bne     :-
+        rts
+
+; a round: round mod 18 gives the place and the sub-round (0, 1: play; 2: the pearl bonus after
+; the place's two levels); round / 18 is the loop (harder each time around)
+NewRound:
+        lda     round
+        ldy     #0
+@m:     cmp     #18
+        bcc     @k
+        sbc     #18
+        iny
+        bne     @m
+@k:     sty     loop
+        tax
+        lda     RoundSub,x
+        sta     sub
+        lda     RoundPlace,x
+        cmp     place
+        beq     @same
+        sta     place
+        jsr     SetScene
+        lda     #1
+        sta     stageNew
+@same:  ldx     place
+        lda     PhFlags,x
+        sta     phFlags
+        lda     PhSolS,x
+        sta     solS
+        lda     PhSolN,x
+        sta     solN
+        lda     PhZoneS,x
+        sta     zoneS
+        lda     PhZoneN,x
+        sta     zoneN
+        lda     PhVentS,x
+        sta     ventS
+        lda     PhVentN,x
+        sta     nVent
+        txa                         ; the chests (or the oysters): the place's spots
+        asl
+        asl
+        sta     t1
+        ldx     #NUM_CHESTS - 1
+@c:     txa
         clc
-        adc     #1
+        adc     t1
+        tay
+        jsr     Random
+        and     PhChestJ,y
+        clc
+        adc     PhChestX,y
+        sta     chestX,x
+        lda     PhChestY,y
+        sta     chestY,x
+        lda     #1
+        sta     chestOn,x
+        lda     OyStart,x
+        sta     oyT,x
+        dex
+        bpl     @c
+        lda     #0
+        sta     pearls
+        lda     #<BONUS_TIME
+        sta     bonusT
+        lda     #>BONUS_TIME
+        sta     bonusT+1
+        lda     phFlags             ; the jellyfish: the place's, + the sub-round, + the loop
+        and     #8
+        beq     :+
+        lda     #0
+        beq     @nj
+:       ldx     place
+        lda     PhJelly,x
+        clc
+        adc     sub
+        adc     loop
         cmp     #MAX_JELLY + 1
-        bcc     :+
+        bcc     @nj
         lda     #MAX_JELLY
-:       sta     nJelly
+@nj:    sta     nJelly
         ldx     #MAX_JELLY - 1
-@j:     jsr     Random
-        and     #127
-        cmp     #JELLY_XMAX + 1
-        bcc     :+
-        sbc     #JELLY_XMAX
-:       sta     jx,x
-        jsr     Random
-        and     #63
-        sta     t0
-        jsr     Random
-        and     #31
-        clc
-        adc     t0
-        adc     #60
-        sta     jy,x
-        jsr     Random
+@j:     ldy     #10                 ; (a few tries: not in the kelp)
+@try:   jsr     JellyPlace
+        jsr     JellyBox
+        jsr     HitWalls
+        bcc     @ok
+        dey
+        bne     @try
+@ok:    jsr     Random
         and     #1
         bne     :+
         lda     #$FF
@@ -298,10 +441,25 @@ NewLevel:
         sta     jvx,x
         dex
         bpl     @j
-        lda     #0                  ; no eel for a while
+        lda     #0                  ; no eel for a while; the shark at its depth; the bubbles
         sta     eelOn
+        sta     sharkX
+        sta     sharkDir
         lda     #150
         sta     eelTimer
+        lda     #SHARK_PATROL
+        sta     sharkY
+        ldx     #5
+:       txa
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc     #64
+        sta     bubY,x
+        dex
+        bpl     :-
         ldx     level               ; the level's speeds and current
         cpx     #8
         bcc     :+
@@ -309,11 +467,19 @@ NewLevel:
 :       lda     EelSpeedTab,x
         sta     eelSpeed
         lda     JellyRateTab,x
-        sta     jellyRate
+        ldy     loop                ; (from the second loop on: fast jellyfish)
+        beq     :+
+        lda     #0
+:       sta     jellyRate
         lda     CurRateTab,x
         sta     curRate
         lda     CurDirTab,x
         sta     curDir
+        lda     phFlags             ; (no current in the bonus)
+        and     #8
+        beq     NewLife
+        lda     #0
+        sta     curRate
         ; fall into NewLife
 
 NewLife:
@@ -332,6 +498,7 @@ NewLife:
         sta     airTick
         sta     carry
         sta     pinched
+        sta     hot
         lda     #1
         sta     lastSurf
         ldx     #NUM_CHESTS - 1     ; a chest being carried goes back to the floor
@@ -342,17 +509,115 @@ NewLife:
         sta     chestOn,x
 :       dex
         bpl     :--
-        lda     #ST_READY
+        lda     phFlags             ; (in the bonus: the bar shows the time)
+        and     #8
+        beq     :+
+        lda     #BONUS_TIME / 11
+        sta     air
+:       lda     #ST_READY
         sta     state
         lda     #60
         sta     timer
-        lda     #MSG_READY
+        lda     place
+        clc
+        adc     #MSG_PLACE
         sta     msg
         jsr     Hose
         rts
 
-ChestBase:  .byte   6, 38, 70, 102
+; jellyfish X at a random place (x 0..JELLY_XMAX, y 60..154); X and Y kept
+JellyPlace:
+        jsr     Random
+        and     #127
+        cmp     #JELLY_XMAX + 1
+        bcc     :+
+        sbc     #JELLY_XMAX
+:       sta     jx,x
+        jsr     Random
+        and     #63
+        sta     t0
+        jsr     Random
+        and     #31
+        clc
+        adc     t0
+        adc     #60
+        sta     jy,x
+        rts
+
+JellyBox:                           ; box a = jellyfish X
+        lda     jx,x
+        sta     ax
+        lda     jy,x
+        sta     ay
+        lda     #JELLY_W
+        sta     aw
+        lda     #JELLY_H
+        sta     ah
+        rts
+
+; carry set when box a overlaps one of the place's solids / slow zones (X and Y kept)
+HitSolids:
+        stx     savex
+        lda     solS
+        sta     ri
+        lda     solN
+        beq     @no
+        sta     rn
+@l:     ldx     ri
+        lda     SolX,x
+        sta     bx
+        lda     SolY,x
+        sta     by
+        lda     SolW,x
+        sta     bw
+        lda     SolH,x
+        sta     bh
+        jsr     Overlap
+        bcs     @yes
+        inc     ri
+        dec     rn
+        bne     @l
+@no:    clc
+@yes:   ldx     savex
+        rts
+
+HitWalls:                           ; zones or solids (jellyfish keep out of both)
+        jsr     HitZones
+        bcs     :+
+        jmp     HitSolids
+:       rts
+
+HitZones:
+        stx     savex
+        lda     zoneS
+        sta     ri
+        lda     zoneN
+        beq     @no
+        sta     rn
+@l:     ldx     ri
+        lda     ZoneX,x
+        sta     bx
+        lda     ZoneY,x
+        sta     by
+        lda     ZoneW,x
+        sta     bw
+        lda     ZoneH,x
+        sta     bh
+        jsr     Overlap
+        bcs     @yes
+        inc     ri
+        dec     rn
+        bne     @l
+@no:    clc
+@yes:   ldx     savex
+        rts
+
+ChestBase:
 DriftTab:   .byte   0, 1, $FF, 0
+OyStart:    .byte   0, 22, 45, 67
+; the rounds: place and sub-round (0, 1: play, 2: the pearl bonus)
+RoundPlace: .byte   0, 0, PL_BONUS, 1, 1, PL_BONUS, 2, 2, PL_BONUS, 3, 3, PL_BONUS, 4, 4, PL_BONUS, 5, 5, PL_BONUS
+RoundSub:   .byte   0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2
 ;                    level: 0    1    2    3    4    5    6    7    8
 EelSpeedTab:  .byte        1,   1,   1,   1,   2,   2,   2,   2,   2
 JellyRateTab: .byte        1,   1,   1,   0,   0,   0,   0,   0,   0   ; (1: every other tick)
@@ -367,13 +632,22 @@ Logic:
         dec     timer
 :       lda     state
         cmp     #ST_PLAY
-        beq     Play
-        cmp     #ST_READY
         bne     :+
+        jmp     Play
+:       cmp     #ST_READY
+        bne     @notRdy
         lda     timer
         cmp     #55                 ; (the message is on the screen by now)
         bne     @rdy
-        lda     #<TuneReady
+        lda     stageNew            ; a new place: its celebration; else the ready fanfare
+        beq     @fan
+        lda     #0
+        sta     stageNew
+        lda     #<TuneStage
+        ldx     #>TuneStage
+        jsr     PlayTune
+        jmp     @rdy
+@fan:   lda     #<TuneReady
         ldx     #>TuneReady
         jsr     PlayTune
 @rdy:   lda     timer
@@ -383,7 +657,7 @@ Logic:
         lda     #0
         sta     msg
 @done:  rts
-:       cmp     #ST_DYING
+@notRdy: cmp    #ST_DYING
         bne     :+
         lda     timer
         bne     @done
@@ -407,8 +681,12 @@ Logic:
         jmp     PlayTune
 :       lda     timer
         bne     @done2
+        lda     sub                 ; the next round (the level counts the played ones)
+        cmp     #2
+        beq     :+
         inc     level
-        jmp     NewLevel
+:       inc     round
+        jmp     NewRound
 @over:  cmp     #ST_OVER
         bne     @done2
         lda     timer
@@ -423,8 +701,14 @@ Play:
         jsr     MoveDiver
         jsr     MoveBoat
         jsr     Hose
-        jsr     MoveJellies
+        lda     phFlags
+        and     #8
+        beq     :+
+        jmp     Bonus
+:       jsr     MoveJellies
         jsr     MoveEel
+        jsr     MoveShark
+        jsr     Bubbles
         jsr     Pinch
         jsr     Air
         lda     state
@@ -435,6 +719,16 @@ Play:
 :       rts
 
 MoveDiver:
+        lda     #0
+        sta     hot
+        jsr     DiverBox            ; in the kelp: no swimming on odd ticks
+        jsr     HitZones
+        bcc     @swim
+        lda     frame
+        and     #1
+        bne     @drift
+@swim:  lda     dy
+        sta     oy
         lda     keys
         lsr                         ; up
         bcc     :+
@@ -444,29 +738,52 @@ MoveDiver:
         bcc     :+
         inc     dy
         inc     dy
-:       lsr                         ; left
-        bcc     :+
+:       jsr     ClampY
+        jsr     BackY
+        lda     dx
+        sta     ox
+        lda     keys
+        and     #4                  ; left
+        beq     :+
         dec     dx
-:       lsr                         ; right
-        bcc     :+
+:       lda     keys
+        and     #8                  ; right
+        beq     :+
         inc     dx
-:       lda     dy                  ; the current, underwater
+:       jsr     ClampX
+        jsr     BackX
+@drift: lda     dy                  ; the current, underwater
         cmp     #SEA_TOP + 1
-        bcc     @clamp
+        bcc     @vent
         lda     curRate
-        beq     @clamp
+        beq     @vent
         lda     frame
-        ldx     curRate
 :       sec                         ; frame mod curRate = 0
         sbc     curRate
         bcs     :-
         adc     curRate
-        bne     @clamp
+        bne     @vent
         lda     dx
+        sta     ox
         clc
         adc     curDir
         sta     dx
-@clamp: lda     dy                  ; (rows go past 127: no sign test)
+        jsr     ClampX
+        jsr     BackX
+@vent:  jsr     Vents
+        ldx     #0                  ; a splash when diving in or coming up
+        lda     dy
+        cmp     #SEA_TOP
+        bne     :+
+        inx
+:       cpx     lastSurf
+        beq     :+
+        stx     lastSurf
+        jsr     Splash
+:       rts
+
+ClampY:
+        lda     dy                  ; (rows go past 127: no sign test)
         cmp     #SEA_TOP
         bcs     :+
         lda     #SEA_TOP
@@ -474,8 +791,12 @@ MoveDiver:
         bcc     :+
         lda     #DIVER_YMAX
 :       sta     dy
+        rts
+
+ClampX:
         lda     dx                  ; on the screen
-        bpl     :+
+        cmp     #$F0
+        bcc     :+
         lda     #0
 :       cmp     #DIVER_XMAX + 1
         bcc     :+
@@ -495,16 +816,238 @@ MoveDiver:
         cmp     dx
         bcs     :+
         sta     dx
-:       ldx     #0                  ; a splash when diving in or coming up
-        lda     dy
-        cmp     #SEA_TOP
-        bne     :+
-        inx
-:       cpx     lastSurf
-        beq     :+
-        stx     lastSurf
-        jsr     Splash
 :       rts
+
+BackY:                              ; in a solid: back to oy
+        jsr     DiverBox
+        jsr     HitSolids
+        bcc     :+
+        lda     oy
+        sta     dy
+:       rts
+
+BackX:                              ; in a solid: back to ox
+        jsr     DiverBox
+        jsr     HitSolids
+        bcc     :+
+        lda     ox
+        sta     dx
+:       rts
+
+; the vents: above each one an updraft (the diver pushed up a row a tick), just above the floor
+; the hot water (the air goes fast: hot)
+Vents:
+        lda     nVent
+        beq     @done
+        sta     rn2
+        lda     ventS
+        sta     ri2
+@v:     ldx     ri2
+        lda     VentX,x
+        sec
+        sbc     #4
+        sta     bx
+        lda     #9
+        sta     bw
+        lda     #60
+        sta     by
+        lda     #116
+        sta     bh
+        jsr     DiverBox
+        jsr     Overlap
+        bcc     @next
+        lda     dy
+        sta     oy
+        dec     dy
+        jsr     ClampY
+        jsr     BackY
+        ldx     ri2
+        lda     VentX,x
+        sec
+        sbc     #3
+        sta     bx
+        lda     #7
+        sta     bw
+        lda     #160
+        sta     by
+        lda     #16
+        sta     bh
+        jsr     DiverBox
+        jsr     Overlap
+        bcc     @next
+        lda     #1
+        sta     hot
+@next:  inc     ri2
+        dec     rn2
+        bne     @v
+@done:  rts
+
+; the shark: patrols near the floor; while you carry a chest it comes after you
+MoveShark:
+        lda     phFlags
+        and     #4
+        bne     :+
+        rts
+:       lda     carry
+        beq     @patrol
+        lda     dx                  ; after the diver: x to dx - 7, y to dy + 3
+        sec
+        sbc     #7
+        bcs     :+
+        lda     #0
+:       cmp     #SHARK_XMAX + 1
+        bcc     :+
+        lda     #SHARK_XMAX
+:       cmp     sharkX
+        beq     @y
+        bcc     @l
+        inc     sharkX
+        lda     #0
+        sta     sharkDir
+        beq     @y
+@l:     dec     sharkX
+        lda     #1
+        sta     sharkDir
+@y:     lda     dy
+        clc
+        adc     #3
+        cmp     #44
+        bcs     :+
+        lda     #44
+:       cmp     #SHARK_YMAX + 1
+        bcc     :+
+        lda     #SHARK_YMAX
+:       cmp     sharkY
+        beq     @done
+        bcc     @up
+        inc     sharkY
+        rts
+@up:    dec     sharkY
+@done:  rts
+@patrol: lda    sharkY              ; back to its depth, side to side
+        cmp     #SHARK_PATROL
+        beq     @px
+        bcc     :+
+        dec     sharkY
+        jmp     @px
+:       inc     sharkY
+@px:    lda     frame
+        and     #1
+        bne     @done
+        lda     sharkDir
+        bne     @pl
+        inc     sharkX
+        lda     sharkX
+        cmp     #SHARK_XMAX
+        bcc     @done
+        lda     #1
+        sta     sharkDir
+        rts
+@pl:    dec     sharkX
+        bne     @done
+        lda     #0
+        sta     sharkDir
+        rts
+
+Bubbles:                            ; two bubbles per vent, rising
+        lda     nVent
+        beq     @done
+        asl
+        tax
+        dex
+@b:     lda     bubY,x
+        sec
+        sbc     #2
+        cmp     #62
+        bcs     :+
+        lda     #168
+:       sta     bubY,x
+        dex
+        bpl     @b
+@done:  rts
+
+; the pearl bonus: the oysters open and close; a pearl when you touch an open one; the bar is the
+; time left
+Bonus:
+        ldx     #NUM_CHESTS - 1
+@t:     inc     oyT,x
+        lda     oyT,x
+        cmp     #OY_CYCLE
+        bcc     :+
+        lda     #0
+        sta     oyT,x
+:       dex
+        bpl     @t
+        lda     bonusT
+        bne     :+
+        dec     bonusT+1
+:       dec     bonusT
+        lda     bonusT
+        ora     bonusT+1
+        beq     @timeup
+        lda     bonusT
+        sta     dvd
+        lda     bonusT+1
+        sta     dvd+1
+        lda     #11
+        sta     n
+        jsr     Div16
+        lda     dvd
+        sta     air
+        jsr     DiverBox
+        ldx     #NUM_CHESTS - 1
+@p:     lda     chestOn,x
+        beq     @pn
+        lda     oyT,x
+        cmp     #OPEN_T
+        bcs     @pn
+        lda     chestX,x
+        sta     bx
+        lda     chestY,x
+        sta     by
+        lda     #OYSTER_W
+        sta     bw
+        lda     #OYSTER_H
+        sta     bh
+        jsr     Overlap
+        bcc     @pn
+        lda     #0
+        sta     chestOn,x
+        inc     pearls
+        stx     loopI
+        lda     #$05                ; 500 points
+        jsr     AddHundreds
+        lda     #<TunePearl
+        ldx     #>TunePearl
+        jsr     PlayTune
+        ldx     loopI
+@pn:    dex
+        bpl     @p
+        lda     pearls
+        cmp     #NUM_CHESTS
+        bne     @done
+        lda     #$10                ; all four: 1000 more
+        jsr     AddHundreds
+        lda     #MSG_PERFECT
+        bne     @end
+@timeup: lda    #MSG_TIMEUP
+@end:   sta     msg
+        lda     #ST_CLEAR
+        sta     state
+        lda     #90
+        sta     timer
+@done:  rts
+
+AddHundreds:                        ; A (BCD) hundreds to the score
+        sed
+        clc
+        adc     score+1
+        sta     score+1
+        lda     score
+        adc     #0
+        sta     score
+        cld
+        rts
 
 MoveBoat:                           ; the boat follows the diver, one pair every other tick
         lda     frame
@@ -612,9 +1155,20 @@ MoveJellies:
 :       ldx     nJelly
         dex
 @j:     lda     jy,x
+        sta     oy
         clc
         adc     jvy,x
         sta     jy,x
+        jsr     JellyBox            ; (into the kelp or the wreck: back, and the other way)
+        jsr     HitWalls
+        bcc     :+
+        lda     oy
+        sta     jy,x
+        lda     #0
+        sec
+        sbc     jvy,x
+        sta     jvy,x
+:       lda     jy,x
         cmp     #JELLY_YMIN
         bcs     :+
         lda     #1
@@ -633,8 +1187,18 @@ MoveJellies:
         beq     @turn               ; at an edge (or past it): turn back
         cmp     #JELLY_XMAX
         bcs     @turn
+        sta     ax                  ; and away from the kelp
+        lda     jy,x
+        sta     ay
+        lda     #JELLY_W
+        sta     aw
+        lda     #JELLY_H
+        sta     ah
+        jsr     HitWalls
+        bcs     @turn
+        lda     ax
         sta     jx,x
-        bcc     @next
+        jmp     @next
 @turn:  lda     #0
         sec
         sbc     jvx,x
@@ -644,7 +1208,11 @@ MoveJellies:
 @anim:  rts
 
 MoveEel:
-        lda     eelOn
+        lda     phFlags             ; (not in every place)
+        and     #1
+        bne     :+
+        rts
+:       lda     eelOn
         bne     @swim
         dec     eelTimer
         bne     @done
@@ -708,7 +1276,7 @@ Pinch:
         dex
         bpl     @j
         lda     eelOn
-        beq     @no
+        beq     @no2
         lda     eelX
         sta     bx
         lda     eelY
@@ -718,7 +1286,42 @@ Pinch:
         lda     #EEL_H
         sta     bh
         jsr     OnHose
-        bcc     @no
+        bcs     @yes
+@no2:   lda     phFlags             ; the shark
+        and     #4
+        beq     @sol
+        lda     sharkX
+        sta     bx
+        lda     sharkY
+        clc
+        adc     #2
+        sta     by
+        lda     #SHARK_W
+        sta     bw
+        lda     #5
+        sta     bh
+        jsr     OnHose
+        bcs     @yes
+@sol:   lda     solN                ; the wreck
+        beq     @no
+        sta     rn
+        lda     solS
+        sta     ri
+@s:     ldx     ri
+        lda     SolX,x
+        sta     bx
+        lda     SolY,x
+        sta     by
+        lda     SolW,x
+        sta     bw
+        lda     SolH,x
+        sta     bh
+        jsr     OnHose
+        bcs     @yes
+        inc     ri
+        dec     rn
+        bne     @s
+        beq     @no
 @yes:   lda     #1
         sta     pinched
         lda     frame               ; a click, every 4 ticks
@@ -805,7 +1408,8 @@ Air:
         sta     timer
         jsr     ClearBonus
 @done:  rts
-@under: lda     pinched             ; pinched: a unit every other tick
+@under: lda     pinched             ; pinched or in hot water: a unit every other tick
+        ora     hot
         beq     :+
         lda     frame
         and     #1
@@ -853,8 +1457,6 @@ Chests:                             ; pick one up (the hands free)
         lda     carry
         bne     @done
         jsr     DiverBox
-        lda     #CHEST_Y
-        sta     by
         lda     #CHEST_W
         sta     bw
         lda     #CHEST_H
@@ -865,6 +1467,8 @@ Chests:                             ; pick one up (the hands free)
         bne     @next
         lda     chestX,x
         sta     bx
+        lda     chestY,x
+        sta     by
         jsr     Overlap
         bcc     @next
         lda     #2
@@ -916,7 +1520,24 @@ Stings:                             ; a jellyfish or the eel on the diver
         sta     bh
         jsr     Overlap
         bcs     Die
-@done:  rts
+@done:  lda     phFlags             ; the shark's jaws
+        and     #4
+        beq     @end
+        lda     sharkX
+        clc
+        adc     #2
+        sta     bx
+        lda     sharkY
+        clc
+        adc     #2
+        sta     by
+        lda     #SHARK_W - 4
+        sta     bw
+        lda     #5
+        sta     bh
+        jsr     Overlap
+        bcs     Die
+@end:   rts
 
 Die:
         lda     #ST_DYING
@@ -973,20 +1594,12 @@ Overlap:
 @no:    clc
         rts
 
-Bank:                               ; a chest: 100 points x the level
-        sed
+Bank:                               ; a chest: 100 points x the level (up to 9)
         lda     level
         cmp     #10
         bcc     :+
         lda     #9
-:       clc
-        adc     score+1
-        sta     score+1
-        lda     score
-        adc     #0
-        sta     score
-        cld
-        rts
+:       jmp     AddHundreds
 
 ClearBonus:                         ; the level cleared: the air left x 10
         ldx     air
@@ -1014,21 +1627,64 @@ Render:
         sta     pageBit
         jsr     EraseAll
         jsr     DrawHose
+        lda     phFlags
+        and     #8
+        bne     @oys
         ldx     #NUM_CHESTS - 1     ; the chests on the floor
 @c:     lda     chestOn,x
         cmp     #1
-        bne     :+
-        stx     loopI
+        bne     @cn
+        lda     phFlags             ; at night: seen only near the diver's lamp
+        and     #2
+        beq     @show
+        lda     chestX,x
+        sec
+        sbc     dx
+        bcs     :+
+        eor     #$FF
+        adc     #1
+:       cmp     #20
+        bcs     @cn
+        lda     chestY,x
+        sec
+        sbc     dy
+        cmp     #56
+        bcs     @cn
+@show:  stx     loopI
+        lda     chestY,x
+        tay
         lda     chestX,x
         tax
-        ldy     #CHEST_Y
         lda     #SPR_CHEST
         jsr     DrawSpr
         ldx     loopI
-:       dex
+@cn:    dex
         bpl     @c
-        ldx     nJelly              ; the jellyfish
+        jmp     @jel
+@oys:   ldx     #NUM_CHESTS - 1     ; the oysters: closed, open with the pearl, open empty
+@o:     stx     loopI
+        lda     oyT,x
+        cmp     #OPEN_T
+        lda     #SPR_OYSTERC
+        bcs     :+
+        lda     chestOn,x
+        beq     @emp
+        lda     #SPR_OYSTERO
+        bne     :+
+@emp:   lda     #SPR_OYSTERE
+:       pha
+        lda     chestY,x
+        tay
+        lda     chestX,x
+        tax
+        pla
+        jsr     DrawSpr
+        ldx     loopI
         dex
+        bpl     @o
+@jel:   ldx     nJelly              ; the jellyfish
+        dex
+        bmi     @eel
 @j:     stx     loopI
         txa                         ; the frame: each jellyfish pulses on its own beat
         asl
@@ -1051,8 +1707,8 @@ Render:
         ldx     loopI
         dex
         bpl     @j
-        lda     eelOn               ; the eel
-        beq     @boat
+@eel:   lda     eelOn               ; the eel
+        beq     @shark
         lda     frame
         and     #8
         beq     :+
@@ -1066,6 +1722,52 @@ Render:
         ldx     eelX
         ldy     eelY
         jsr     DrawSpr
+@shark: lda     phFlags             ; the shark
+        and     #4
+        beq     @bub
+        lda     frame
+        lsr
+        lsr
+        lsr
+        and     #1
+        ldx     sharkDir
+        beq     :+
+        clc
+        adc     #SPR_SHARKL1 - SPR_SHARKR1
+:       clc
+        adc     #SPR_SHARKR1
+        ldx     sharkX
+        ldy     sharkY
+        jsr     DrawSpr
+@bub:   lda     nVent               ; the vents' bubbles, wobbling
+        beq     @boat
+        asl
+        tax
+        dex
+@bb:    stx     loopI
+        txa
+        lsr
+        clc
+        adc     ventS
+        tay
+        lda     bubY,x
+        lsr
+        lsr
+        lsr
+        and     #1
+        clc
+        adc     VentX,y
+        sec
+        sbc     #1
+        tax
+        ldy     loopI
+        lda     bubY,y
+        tay
+        lda     #SPR_BUBBLE
+        jsr     DrawSpr
+        ldx     loopI
+        dex
+        bpl     @bb
 @boat:  ldx     boatX
         ldy     #BOAT_Y
         lda     #SPR_BOAT
@@ -1100,11 +1802,7 @@ EraseAll:
         lda     ECnt,x
         beq     @hose
         sta     cnt
-        txa
-        asl
-        asl
-        asl
-        asl
+        lda     EOff,x
         sta     t1                  ; the page's list
 @r:     ldx     t1
         lda     ERow,x
@@ -1118,7 +1816,7 @@ EraseAll:
         inc     t1
         dec     cnt
         bne     @r
-@hose:  ldx     backPage            ; the hose: on the sea, which is black
+@hose:  ldx     backPage            ; the hose: the background back
         lda     #0
         sta     ECnt,x
         lda     HoseLast,x
@@ -1132,25 +1830,31 @@ EraseAll:
         bcs     @done
         lda     LineLo,x
         sta     ptr
+        sta     bp
         lda     LineHi,x
         ora     pageBit
         sta     ptr+1
+        lda     LineHi,x
+        clc
+        adc     #BGPAGE - $20
+        sta     bp+1
         txa
         tay
         lda     (mptr),y            ; the column drawn on this row (at most 38: col + 1 is safe)
         tay
-        lda     #0
+        lda     (bp),y
         sta     (ptr),y
         iny
+        lda     (bp),y
         sta     (ptr),y
         inx
         bne     @h
 @done:  rts
 
 HoseColHi:  .byte   >HoseCol, >(HoseCol + $100)
+EOff:       .byte   0, E_MAX
 
-; rows row .. row + A - 1, bytes col .. col + n - 1: the scene's background back (in the sea,
-; rows SEA_TOP and below, it is black: zeros)
+; rows row .. row + A - 1, bytes col .. col + n - 1: the place's background back (BGPAGE)
 EraseRect:
         sta     t0
 @row:   ldx     row
@@ -1158,31 +1862,21 @@ EraseRect:
         clc
         adc     col
         sta     ptr
+        sta     bp
         lda     LineHi,x
         ora     pageBit
         sta     ptr+1
+        lda     LineHi,x
+        clc
+        adc     #BGPAGE - $20
+        sta     bp+1
         ldy     #0
-        cpx     #SEA_TOP
-        bcc     @pat
-        tya
-@zero:  sta     (ptr),y
-        iny
-        cpy     n
-        bne     @zero
-        beq     @next
-@pat:   jsr     BgRow               ; (the sky: its pattern, by the byte's column mod 4)
-        lda     col
-        sta     count
-@p:     lda     count
-        and     #3
-        tax
-        lda     pat,x
+@c:     lda     (bp),y
         sta     (ptr),y
-        inc     count
         iny
         cpy     n
-        bne     @p
-@next:  inc     row
+        bne     @c
+        inc     row
         dec     t0
         bne     @row
         rts
@@ -1283,16 +1977,11 @@ DrawSpr:
         sta     sm+1
         ldx     backPage            ; the rectangle, for erasing
         lda     ECnt,x
-        cmp     #16
+        cmp     #E_MAX
         bcs     :+
         inc     ECnt,x
-        sta     t1
-        txa
-        asl
-        asl
-        asl
-        asl
-        ora     t1
+        clc
+        adc     EOff,x
         tax
         lda     row
         sta     ERow,x
@@ -1400,31 +2089,38 @@ PrintStr:
 @done:  rts
 
 ; the message (msg), centered on row 100, kept for erasing
-MSG_READY   = 1
-MSG_CLEAR   = 2
-MSG_OVER    = 3
+MSG_CLEAR   = 1
+MSG_OVER    = 2
+MSG_PERFECT = 3
+MSG_TIMEUP  = 4
+MSG_PLACE   = 5             ; + the place: its name
 MSG_ROW     = 100
 Message:
         ldx     msg
         beq     @done
-        lda     MsgLo-1,x
+        cpx     #MSG_PLACE
+        bcc     :+
+        lda     PhNameLo-MSG_PLACE,x    ; a place's name
+        sta     strp
+        lda     PhNameHi-MSG_PLACE,x
+        sta     strp+1
+        lda     PhNameCol-MSG_PLACE,x
+        sta     t0
+        jmp     @rect
+:       lda     MsgLo-1,x
         sta     strp
         lda     MsgHi-1,x
         sta     strp+1
         lda     MsgCol-1,x
         sta     t0
+@rect:
         ldx     backPage            ; its rectangle
         lda     ECnt,x
-        cmp     #16
+        cmp     #E_MAX
         bcs     @print
         inc     ECnt,x
-        sta     t1
-        txa
-        asl
-        asl
-        asl
-        asl
-        ora     t1
+        clc
+        adc     EOff,x
         tax
         lda     #MSG_ROW
         sta     ERow,x
@@ -1442,15 +2138,16 @@ Message:
         jmp     PrintStr
 @done:  rts
 
-MsgLo:  .byte   <StrReady, <StrClear, <StrOver
-MsgHi:  .byte   >StrReady, >StrClear, >StrOver
-MsgCol: .byte   20 - 9, 20 - 10, 20 - 9      ; 20 - the length
+MsgLo:  .byte   <StrClear, <StrOver, <StrPerfect, <StrTimeUp
+MsgHi:  .byte   >StrClear, >StrOver, >StrPerfect, >StrTimeUp
+MsgCol: .byte   20 - 10, 20 - 9, 20 - 8, 20 - 7      ; 20 - the length
 
 StrScore:   .asciiz "SCORE"
 StrLevel:   .asciiz "LEVEL"
 StrAir:     .asciiz "AIR"
 StrDivers:  .asciiz "DIVERS"
-StrReady:   .asciiz "GET READY"
+StrPerfect: .asciiz "PERFECT!"
+StrTimeUp:  .asciiz "TIME UP"
 StrClear:   .asciiz "WELL DONE!"
 StrOver:    .asciiz "GAME OVER"
 
@@ -1823,5 +2520,5 @@ Unpack:
 
         .include "gfx.inc"
         .include "snd.inc"
-SceneLz:    .incbin "build/scene.lz"
 TitleLz:    .incbin "build/title.lz"
+        .include "places.inc"

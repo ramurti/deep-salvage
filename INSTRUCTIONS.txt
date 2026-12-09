@@ -11,7 +11,8 @@ Emulator:   insert the tape  salvage.ct2  and type  LOADT  (RETURN).
 Real TK2000: connect the cassette input, type  LOADT  (RETURN) and
             play  salvage.wav  at a high volume.
 
-The title screen appears after about 85 seconds. Press SPACE to start.
+The title screen appears after about 3 minutes 10 seconds (the game is
+big: 7 places to dive in). Press SPACE to start.
 
 
 CONTROLS
@@ -69,19 +70,49 @@ DANGERS
 You start with 3 divers. When none are left: GAME OVER.
 
 
-THE LEVELS
+THE PLACES
 ----------
-The game goes on level after level, each one harder:
+Your salvage trip takes you through six different places. You dive
+two levels in each place, then comes the PEARL BONUS, then the next
+place (with a celebration tune). After the sixth place you start over
+at the reef, with more jellyfish and faster dangers.
 
-  Level 1   2 jellyfish (slow), no current
-  Level 2   3 jellyfish (slow), a weak current pushes you right
-  Level 3   4 jellyfish, now fast; the current pushes left
-  Level 4   5 jellyfish; the eel swims twice as fast; current right
-  Level 5   6 jellyfish (the most); current left
-  Level 6+  the current changes side every level and gets stronger
-            until level 8
+  1. CORAL REEF      Red coral under a moonlit sky. Jellyfish and an
+                     eel - learn the basics here.
 
-The current only pushes you while you are underwater.
+  2. THE SHIPWRECK   A sunken ship lies on the sand. You cannot swim
+                     through its hull, and if your HOSE rubs against
+                     the wreck it is pinched! Two chests are INSIDE
+                     the ship: go in through the gap in the deck.
+
+  3. KELP FOREST     Tall seaweed. Inside the kelp you swim at half
+                     speed, but jellyfish cannot get in: it is a
+                     shelter, and a slow one. Two chests are in the
+                     kelp.
+
+  4. VOLCANIC VENTS  Under a red sky, three hot vents bubble on the
+                     floor. Above a vent the rising water pushes you
+                     UP. Right over the vent the water is hot and
+                     your air goes fast.
+
+  5. NIGHT DIVE      Stars and a crescent moon. It is dark down
+                     there: you only see a chest when you are close
+                     to it. Search the floor!
+
+  6. SHARK WATERS    No jellyfish here, just one... and a shark. It
+                     patrols near the floor. When you pick up a chest
+                     it comes AFTER you, all the way up. Swim up fast:
+                     it is slower than you going up.
+
+  * PEARL BONUS      After each place: no dangers, no air to worry
+                     about. Four oysters open and close on the floor.
+                     Touch an OPEN oyster to take its pearl (500
+                     points). The air bar shows the time left. Take
+                     all four pearls for PERFECT! (1000 more).
+
+The level number counts every level you play. The current (from level
+2 on) pushes you sideways and gets stronger; jellyfish get faster from
+level 3, the eel from level 4.
 
 
 SOUNDS
@@ -99,6 +130,8 @@ SOUNDS
   Air low ................. a two-tone alarm (and the bar blinks)
   Stung ................... an electric zap and a falling sweep
   Level cleared ........... a victory tune
+  A new place ............. a celebration tune
+  A pearl ................. a bright two-note chime
   Game over ............... a sad descending tune
 
 The TK2000 has no sound chip: every sound is the speaker clicked by the
@@ -107,8 +140,10 @@ program, so the game pauses for a split second while a jingle plays.
 
 SCORING
 -------
-  Chest brought to the boat ....... 100 x level
+  Chest brought to the boat ....... 100 x level (up to 900)
   Level cleared ................... 10 x the air left in the bar
+  Pearl ........................... 500
+  All four pearls (PERFECT!) ...... 1000 more
 
 
 TIPS
@@ -118,3 +153,7 @@ TIPS
 - Watch for the eel before you dive deep.
 - Come up for air between chests if the bar is getting short.
 - In the later levels, start your dive against the current.
+- Shipwreck: keep the boat right above the gap before you go in, so
+  the hose hangs straight through it.
+- Shark waters: wait until the shark has passed, dive, grab, and go
+  straight up.

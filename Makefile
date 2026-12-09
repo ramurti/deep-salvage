@@ -6,13 +6,13 @@ PYTHON ?= .venv/bin/python3
 
 all: build/salvage.ct2
 
-src/gfx.inc build/scene.lz build/title.lz: tools/mkgfx.py tools/lz.py
+src/gfx.inc src/places.inc build/title.lz: tools/mkgfx.py tools/lz.py
 	$(PYTHON) tools/mkgfx.py
 
 src/snd.inc: tools/mksnd.py
 	$(PYTHON) tools/mksnd.py $@
 
-build/salvage.bin: src/main.s src/gfx.inc src/snd.inc build/scene.lz build/title.lz cfg/game.cfg
+build/salvage.bin: src/main.s src/gfx.inc src/snd.inc build/title.lz cfg/game.cfg
 	ca65 -g -I src -I . -o build/main.o -l build/main.lst src/main.s
 	ld65 -C cfg/game.cfg -m build/salvage.map -Ln build/salvage.lbl -o $@ build/main.o
 
